@@ -33,6 +33,12 @@ const ACTION_VALUES = {
   rotate: 35,
   fly: 95,
   deploy: 75,
+  feint: 90,
+  charge: 190,
+  sting: 115,
+  guard: 145,
+  push: 100,
+  revive: 170,
 };
 
 class SearchTimeout extends Error {}
@@ -71,6 +77,9 @@ function laserThreatScore(laser, shooter) {
     if (hit.effect === 'destroyed') score += hit.owner === enemy ? 420 : -620;
     if (hit.effect === 'echo') score += hit.owner === enemy ? 45 : -70;
     if (hit.effect === 'absorbed') score += hit.owner === enemy ? 25 : -35;
+    // A shielded pharaoh is not a win: an enemy shield is a major obstacle,
+    // while our own shield absorbing a stray beam is valuable protection.
+    if (hit.effect === 'shielded') score += hit.owner === enemy ? -900 : 500;
   }
 
   // A beam passing next to a pharaoh is a developing threat, even when a
@@ -153,10 +162,15 @@ export function evaluateState(state, perspective) {
     if (!piece) continue;
     const sign = piece.owner === perspective ? 1 : -1;
     score += sign * pieceValue(piece);
+    if (piece.stun > 0) score -= sign * pieceValue(piece) * 0.45;
+    if (piece.shielded) score += sign * 220;
   }
 
   for (const owner of OWNERS) {
     const sign = owner === perspective ? 1 : -1;
+    const losses = state.graveyard?.[owner] || [];
+    if (losses.length) score += sign * Math.min(100, losses.length * 18);
+    if (state.classes[owner] === 'phoenix' && losses.length && state.cooldowns[owner] === 0) score += sign * 45;
     const normal = traceForEvaluation(state, owner, false);
     let threat = laserThreatScore(normal, owner);
     if (state.classes[owner] === 'mantis' && state.cooldowns[owner] === 0) {
@@ -208,6 +222,7 @@ function actionContext(state) {
 function cheapActionScore(state, action, context) {
   const owner = state.current;
   const piece = actionPiece(state, action);
+  const targetPiece = Number.isInteger(action.target) ? state.board[action.target] : null;
   const from = action.from ?? action.at;
   const to = action.to ?? action.at;
   let score = ACTION_VALUES[action.kind] || 0;
@@ -231,8 +246,22 @@ function cheapActionScore(state, action, context) {
     if (action.dir === 'N') score += 2;
   }
   if (action.piercing) score += 135;
+  if (action.ability) {
+    score += 65 - (CLASS_META[action.classId]?.cooldown || 0) * 3;
+    if (action.kind === 'rotate') score += 95;
+    if (action.kind === 'guard') score += 100;
+    if (targetPiece) {
+      const weight = action.kind === 'charge' ? 0.55 : action.kind === 'sting' ? 0.25 : 0.12;
+      score += pieceValue(targetPiece) * weight;
+      if (action.kind === 'sting' && targetPiece.type === 'pharaoh') score += 80;
+    }
+    if (action.kind === 'revive') {
+      const lost = state.graveyard?.[owner]?.at(-1);
+      score += pieceValue(lost) * 0.65;
+    }
+  }
 
-  if ((action.kind === 'move' || action.kind === 'fly') && piece) {
+  if ((action.kind === 'move' || action.kind === 'fly' || action.kind === 'feint') && piece) {
     const a = toCoords(action.from);
     const b = toCoords(action.to);
     const progress = owner === 'silver' ? b.r - a.r : a.r - b.r;
@@ -259,13 +288,15 @@ function selectCandidates(state, actions, limit) {
   const selected = [];
   const selectedKeys = new Set();
   const bestPerPiece = new Set();
-  const actionKey = (action) => `${action.kind}:${action.from ?? action.at}:${action.to ?? ''}:${action.side ?? ''}:${action.dir ?? ''}:${action.piercing ? 1 : 0}`;
+  const actionKey = (action) => `${action.kind}:${action.from ?? action.at}:${action.to ?? ''}:${action.at ?? ''}:${action.target ?? ''}:${action.side ?? ''}:${action.dir ?? ''}:${action.piercing ? 1 : 0}:${action.ability ? 1 : 0}:${action.classId ?? ''}`;
 
   // First preserve the best option for every piece (and both deploy angles),
   // then fill by global tactical rank. This avoids a board full of only deploys.
   for (const item of ranked) {
     const action = item.action;
-    const group = action.kind === 'deploy' ? `deploy:${action.dir}` : String(action.from ?? action.at);
+    const group = ['deploy', 'revive', 'guard'].includes(action.kind)
+      ? `${action.kind}:${action.dir || ''}`
+      : String(action.from ?? action.at);
     if (bestPerPiece.has(group)) continue;
     bestPerPiece.add(group);
     selected.push(action);
@@ -287,11 +318,19 @@ function quickChildScore(state, action, child, laser) {
   if (child.winner) return child.winner === shooter ? WIN_SCORE * 10 : -WIN_SCORE * 10;
   let score = ACTION_VALUES[action.kind] || 0;
   if (action.piercing) score += 45;
+  if (action.ability) {
+    score -= (CLASS_META[action.classId]?.cooldown || 0) * 2;
+    if (action.kind === 'charge') score += 220 + pieceValue(state.board[action.to]) * 0.8;
+    if (action.kind === 'sting') score += 90 + pieceValue(state.board[action.at]) * 0.2;
+    if (action.kind === 'guard') score += 120;
+    if (action.kind === 'revive') score += pieceValue(child.board[action.at]) * 0.5;
+  }
   for (const hit of laser.hits) {
     const sign = hit.owner === shooter ? -1 : 1;
     if (hit.effect === 'destroyed') score += sign * (hit.type === 'scarab' ? 500 : 260);
     if (hit.effect === 'echo') score += sign * 55;
     if (hit.effect === 'absorbed') score += sign * 25;
+    if (hit.effect === 'shielded') score += hit.owner === shooter ? 180 : -240;
   }
   return score;
 }
@@ -346,12 +385,15 @@ export function findBestAction(state, options = {}) {
   } = options;
   const rootPlayer = state.current;
   const started = now();
-  const deadline = started + Math.max(50, timeMs);
+  const depthLimit = Math.max(1, Math.min(12, Math.floor(maxDepth) || 1));
+  // Simulation callers can pass timeMs=0 for an exact, unbudgeted depth.
+  const deadline = timeMs === 0 ? Infinity : started + Math.max(50, timeMs);
   const table = new Map();
   let nodes = 0;
   let completedDepth = 0;
   let bestResult = null;
   let aborted = false;
+  let terminatedEarly = false;
 
   if (state.winner) {
     return { action: null, score: state.winner === rootPlayer ? WIN_SCORE : -WIN_SCORE, depth: 0, nodes: 0, elapsedMs: 0, line: [] };
@@ -452,13 +494,16 @@ export function findBestAction(state, options = {}) {
     return { action: bestChild.action, score: bestScore, child: bestChild };
   }
 
-  for (let depth = 1; depth <= Math.max(1, maxDepth); depth++) {
+  for (let depth = 1; depth <= depthLimit; depth++) {
     try {
       // Always finish a shallow fallback; later iterations may yield to the budget.
       const result = searchRoot(depth, completedDepth > 0);
       bestResult = result;
       completedDepth = depth;
-      if (Math.abs(result.score) >= WIN_SCORE * 0.9) break;
+      if (Math.abs(result.score) >= WIN_SCORE * 0.9) {
+        terminatedEarly = depth < depthLimit;
+        break;
+      }
       if (now() > deadline) break;
     } catch (error) {
       if (!(error instanceof SearchTimeout)) throw error;
@@ -479,6 +524,7 @@ export function findBestAction(state, options = {}) {
     nodes,
     elapsedMs,
     aborted,
+    terminatedEarly,
     line: [actionNotation(bestResult.action)],
     rootPlayer,
   };

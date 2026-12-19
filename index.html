@@ -146,8 +146,8 @@
           <div><span>04</span><b>Сфинкс стреляет</b><p>Сфинкс неподвижен. Вместо хода его можно повернуть так, чтобы лазер смотрел вдоль ряда или колонки внутрь поля. Попадание в сфинкса безопасно.</p></div>
         </div>
         <div class="rules-note"><b>Запретные клетки:</b> красные не могут вступать на серебряные анкх-клетки, серебро — на красные глаза Хора. Учитываются обе стороны при обмене скарабея.</div>
-        <h3 class="modal__subtitle">Три класса этого протокола</h3>
-        <div class="class-help-grid"><div><b>⚡ Богомол · 5 ходов</b><p>Бесплатно вооружи следующий выстрел. Пробивной луч уничтожает фигуры и продолжает путь; щит Анубиса спереди, сфинкс и фараон останавливают его.</p></div><div><b>◇ Медоед · 7 ходов</b><p>Вместо обычного действия поставь эхо-зеркало на свободную разрешённую клетку. Оно отражает один луч и само исчезает.</p></div><div><b>⇢ Бабочка · 6 ходов</b><p>Вместо обычного действия перелети ровно на две клетки по прямой или диагонали. Промежуточная клетка может быть занята, конечная — нет.</p></div></div>
+        <h3 class="modal__subtitle">Десять классов этого протокола</h3>
+        <div id="classHelpGrid" class="class-help-grid"></div>
         <p class="rules-note">Кулдаун измеряется в <b>собственных ходах</b> игрока. Все способности доступны с первого хода; после применения отсчёт начинается со следующего собственного хода. Ничью можно заявить при троекратном повторении полной позиции.</p>
         <button class="primary-button modal__action" data-close="helpModal" type="button">Понятно, к полю <b>↗</b></button>
       </div>
@@ -172,11 +172,11 @@
         <p class="modal__lead">Классика Khet 2.0 остаётся неизменной. Классы добавляют одну способность каждой стороне.</p>
         <div class="setup-controls"><label>Режим<select id="modeSelect"><option value="ai">Против AI бота</option><option value="local">Два игрока на устройстве</option></select></label><label id="humanSideRow">Твоя сторона<select id="humanSide"><option value="silver">Серебро (первый ход)</option><option value="red">Красные</option></select></label></div>
         <div class="setup-players">
-          <div class="setup-player setup-player--silver"><div class="setup-preview"><img id="setupSilverPreview" alt="Предпросмотр класса серебра" /></div><label>Класс серебра<select id="setupSilverClass"><option value="mantis">Богомол · пробивной лазер</option><option value="badger">Медоед · одноразовое зеркало</option><option value="butterfly">Бабочка · полёт на две клетки</option></select></label><p id="setupSilverName"></p></div>
+          <div class="setup-player setup-player--silver"><div class="setup-preview"><img id="setupSilverPreview" alt="Предпросмотр класса серебра" /></div><label>Класс серебра<select id="setupSilverClass"></select></label><p id="setupSilverName"></p></div>
           <div class="setup-versus">VS</div>
-          <div class="setup-player setup-player--red"><div class="setup-preview"><img id="setupRedPreview" alt="Предпросмотр класса красных" /></div><label>Класс красных<select id="setupRedClass"><option value="mantis">Богомол · пробивной лазер</option><option value="badger" selected>Медоед · одноразовое зеркало</option><option value="butterfly">Бабочка · полёт на две клетки</option></select></label><p id="setupRedName"></p></div>
+          <div class="setup-player setup-player--red"><div class="setup-preview"><img id="setupRedPreview" alt="Предпросмотр класса красных" /></div><label>Класс красных<select id="setupRedClass"></select></label><p id="setupRedName"></p></div>
         </div>
-        <div class="setup-note"><span>♔</span><p>Фараон — богомол, Анубис — черепаха, пирамида — бабочка, скарабей — медоед. Все четыре модели доступны в разделе «Модели».</p></div>
+        <div class="setup-note"><span>♔</span><p>Доступно 10 классов. Семь новых используют цветные тестовые превью существующих моделей; четыре оригинальные .blend-сцены остаются в разделе «Модели».</p></div>
         <button id="startGame" class="primary-button modal__action" type="button">Начать партию <b>↗</b></button>
       </div>
     </div>

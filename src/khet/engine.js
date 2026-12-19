@@ -1,29 +1,11 @@
+import { CLASS_IDS, CLASS_META } from './classes.js';
+
+export { CLASS_IDS, CLASS_META, ORIGINAL_CLASS_IDS } from './classes.js';
+
 export const ROWS = 8;
 export const COLS = 10;
 export const OWNERS = ['silver', 'red'];
 export const DIRECTIONS = ['N', 'E', 'S', 'W'];
-export const CLASS_IDS = ['mantis', 'badger', 'butterfly'];
-
-export const CLASS_META = {
-  mantis: {
-    name: 'Богомол',
-    title: 'Пробивной лазер',
-    cooldown: 5,
-    description: 'Перед обычным действием вооружи лазер. Он уничтожает фигуры на пути и летит дальше. Фронт Анубиса, сфинкс и фараон по-прежнему останавливают луч.',
-  },
-  badger: {
-    name: 'Медоед',
-    title: 'Одноразовое зеркало',
-    cooldown: 7,
-    description: 'Вместо обычного действия поставь зеркало на свободную разрешённую клетку. Оно всегда отражает луч на 90° и само исчезает после первого отражения.',
-  },
-  butterfly: {
-    name: 'Бабочка',
-    title: 'Полёт на две клетки',
-    cooldown: 6,
-    description: 'Вместо обычного действия перемести свою фигуру ровно на две клетки по прямой или диагонали. Можно перелететь через фигуру; приземление — только на свободную разрешённую клетку.',
-  },
-};
 
 export const PIECE_META = {
   pharaoh: { name: 'Фараон', hero: 'mantis', symbol: '♔', description: 'Если луч касается фараона, его владелец проигрывает — даже при дружественном огне.' },
@@ -140,6 +122,7 @@ function baseState(classes, current = 'silver') {
       red: validateClass(classes.red),
     },
     cooldowns: { silver: 0, red: 0 },
+    graveyard: { silver: [], red: [] },
     ply: 0,
     winner: null,
     winReason: '',
@@ -188,6 +171,8 @@ export function createInitialState({ silverClass = 'mantis', redClass = 'badger'
       dir,
       hero: PIECE_META[type].hero,
       temporary: false,
+      stun: 0,
+      shielded: false,
     };
   }
   return state;
@@ -207,6 +192,8 @@ export function putPiece(state, square, owner, type, dir = 'N', options = {}) {
     dir,
     hero: options.hero || PIECE_META[type]?.hero || type,
     temporary: Boolean(options.temporary),
+    stun: Math.max(0, Number(options.stun) || 0),
+    shielded: Boolean(options.shielded),
   };
   return state.board[at];
 }
@@ -217,6 +204,10 @@ export function cloneState(state, includeTransient = false) {
     board: state.board.map((piece) => (piece ? { ...piece } : null)),
     classes: { ...state.classes },
     cooldowns: { ...state.cooldowns },
+    graveyard: {
+      silver: (state.graveyard?.silver || []).map((piece) => ({ ...piece })),
+      red: (state.graveyard?.red || []).map((piece) => ({ ...piece })),
+    },
     lastAction: includeTransient && state.lastAction ? { ...state.lastAction } : null,
     lastLaser: includeTransient ? state.lastLaser : null,
   };
@@ -237,18 +228,36 @@ function actionMatches(a, b) {
     && a.to === b.to
     && a.at === b.at
     && a.side === b.side
-    && a.dir === b.dir;
+    && a.dir === b.dir
+    && Boolean(a.ability) === Boolean(b.ability);
+}
+
+const ABILITY_KINDS = new Set(['fly', 'deploy', 'feint', 'charge', 'sting', 'guard', 'push', 'revive']);
+
+function normalizeAction(state, action) {
+  if (!action || !ABILITY_KINDS.has(action.kind) || action.ability !== undefined) return action;
+  return { ...action, ability: true, classId: state.classes[state.current] };
+}
+
+function rememberLoss(state, piece) {
+  if (!piece || piece.temporary || ['echo', 'pharaoh', 'sphinx'].includes(piece.type)) return;
+  const graveyard = state.graveyard[piece.owner];
+  if (!graveyard.some((lost) => lost.id === piece.id)) {
+    graveyard.push({ ...piece, stun: 0, shielded: false, temporary: false });
+  }
 }
 
 export function getBaseActions(state) {
   if (state.winner) return [];
   const owner = state.current;
+  const classId = state.classes[owner];
+  const ready = state.cooldowns[owner] === 0;
   const actions = [];
   const { board } = state;
 
   for (let from = 0; from < board.length; from++) {
     const piece = board[from];
-    if (!piece || piece.owner !== owner || piece.type === 'echo') continue;
+    if (!piece || piece.owner !== owner || piece.type === 'echo' || piece.stun > 0) continue;
     const { r, c } = toCoords(from);
 
     if (piece.type === 'sphinx') {
@@ -263,46 +272,87 @@ export function getBaseActions(state) {
     actions.push({ kind: 'rotate', at: from, side: -1 });
     actions.push({ kind: 'rotate', at: from, side: 1 });
 
+    if (ready && classId === 'owl') {
+      for (const side of [-1, 1]) actions.push({ kind: 'rotate', at: from, side, ability: true });
+    }
+
     for (const [dr, dc] of STEP_VECTORS) {
       const tr = r + dr;
       const tc = c + dc;
-      if (!canEnter(owner, tr, tc)) continue;
+      if (!inside(tr, tc)) continue;
       const to = toIndex(tr, tc);
       const target = board[to];
-      if (!target) {
-        actions.push({ kind: 'move', from, to });
-      } else if (
-        piece.type === 'scarab'
-        && (target.type === 'pyramid' || target.type === 'anubis')
-        && canEnter(target.owner, r, c)
-      ) {
-        // Both pieces change squares, so both restricted-zone checks apply.
-        actions.push({ kind: 'swap', from, to });
+
+      if (canEnter(owner, tr, tc)) {
+        if (!target) {
+          actions.push({ kind: 'move', from, to });
+        } else if (
+          piece.type === 'scarab'
+          && (target.type === 'pyramid' || target.type === 'anubis')
+          && canEnter(target.owner, r, c)
+        ) {
+          // Both pieces change squares, so both restricted-zone checks apply.
+          actions.push({ kind: 'swap', from, to });
+        }
+      }
+
+      if (!ready) continue;
+      if (classId === 'fox' && !target && (dr === 0 || dc === 0) && canEnter(owner, tr, tc)) {
+        const dir = dr === 1 ? 'N' : dr === -1 ? 'S' : dc === 1 ? 'E' : 'W';
+        actions.push({ kind: 'feint', from, to, dir, ability: true });
+      }
+      if (classId === 'rhino' && target?.owner !== owner && target && ['pyramid', 'anubis'].includes(target.type) && canEnter(owner, tr, tc)) {
+        actions.push({ kind: 'charge', from, to, target: to, ability: true });
+      }
+      if (classId === 'scorpion' && target?.owner !== owner && target && !['sphinx', 'echo'].includes(target.type) && !target.stun) {
+        actions.push({ kind: 'sting', from, at: to, target: to, ability: true });
+      }
+      if (classId === 'elephant' && target?.owner !== owner && target && !['sphinx', 'echo'].includes(target.type)) {
+        const pr = r + dr * 2;
+        const pc = c + dc * 2;
+        if (inside(pr, pc) && !board[toIndex(pr, pc)] && canEnter(target.owner, pr, pc)) {
+          actions.push({ kind: 'push', from, at: to, to: toIndex(pr, pc), target: to, ability: true });
+        }
       }
     }
 
-    if (state.classes[owner] === 'butterfly' && state.cooldowns[owner] === 0) {
+    if (ready && classId === 'butterfly') {
       for (const [dr, dc] of STEP_VECTORS) {
         const tr = r + dr * 2;
         const tc = c + dc * 2;
         if (!canEnter(owner, tr, tc)) continue;
         const to = toIndex(tr, tc);
-        if (!board[to]) actions.push({ kind: 'fly', from, to });
+        if (!board[to]) actions.push({ kind: 'fly', from, to, ability: true });
       }
     }
   }
 
-  if (state.classes[owner] === 'badger' && state.cooldowns[owner] === 0) {
+  if (ready && classId === 'badger') {
     // N/S and E/W have identical double-mirror physics; two choices cover all paths.
     for (let at = 0; at < board.length; at++) {
       if (board[at]) continue;
       const { r, c } = toCoords(at);
       if (!canEnter(owner, r, c)) continue;
-      for (const dir of ['N', 'E']) actions.push({ kind: 'deploy', at, dir });
+      for (const dir of ['N', 'E']) actions.push({ kind: 'deploy', at, target: at, dir, ability: true });
     }
   }
 
-  return actions;
+  if (ready && classId === 'crocodile') {
+    const pharaoh = findPiece(board, owner, 'pharaoh');
+    if (pharaoh && !pharaoh.piece.shielded) {
+      actions.push({ kind: 'guard', at: pharaoh.at, target: pharaoh.at, ability: true });
+    }
+  }
+
+  if (ready && classId === 'phoenix' && state.graveyard?.[owner]?.length) {
+    for (let at = 0; at < board.length; at++) {
+      if (board[at]) continue;
+      const { r, c } = toCoords(at);
+      if (canEnter(owner, r, c)) actions.push({ kind: 'revive', at, target: at, ability: true });
+    }
+  }
+
+  return actions.map((action) => action.ability ? { ...action, classId } : action);
 }
 
 export function getLegalActions(state, { includePiercing = false } = {}) {
@@ -333,6 +383,7 @@ function assertAction(state, action, validated) {
 export function applyAction(state, action, options = {}) {
   const { recordLaser = true, collectPoints = true, validated = false } = options;
   if (state.winner) throw new Error('The game is already over');
+  action = normalizeAction(state, action);
   assertAction(state, action, validated);
 
   const next = cloneState(state);
@@ -361,7 +412,41 @@ export function applyAction(state, action, options = {}) {
       const piece = next.board[action.from];
       next.board[action.to] = piece;
       next.board[action.from] = null;
-      next.cooldowns[shooter] = CLASS_META.butterfly.cooldown;
+      break;
+    }
+    case 'feint': {
+      const piece = next.board[action.from];
+      piece.dir = action.dir;
+      next.board[action.to] = piece;
+      next.board[action.from] = null;
+      break;
+    }
+    case 'charge': {
+      const piece = next.board[action.from];
+      const target = next.board[action.to];
+      rememberLoss(next, target);
+      next.board[action.to] = piece;
+      next.board[action.from] = null;
+      break;
+    }
+    case 'push': {
+      const target = next.board[action.at];
+      next.board[action.to] = target;
+      next.board[action.at] = null;
+      break;
+    }
+    case 'sting': {
+      next.board[action.at].stun = 1;
+      break;
+    }
+    case 'guard': {
+      next.board[action.at].shielded = true;
+      break;
+    }
+    case 'revive': {
+      const lost = next.graveyard[shooter].pop();
+      if (!lost) throw new Error('No lost piece is available to revive');
+      next.board[action.at] = { ...lost, stun: 0, shielded: false, temporary: false };
       break;
     }
     case 'deploy': {
@@ -372,17 +457,22 @@ export function applyAction(state, action, options = {}) {
         dir: action.dir,
         hero: 'echo',
         temporary: true,
+        stun: 0,
+        shielded: false,
       };
-      next.cooldowns[shooter] = CLASS_META.badger.cooldown;
       break;
     }
     default:
       throw new Error(`Unknown action: ${action.kind}`);
   }
 
+  if (action.ability) next.cooldowns[shooter] = CLASS_META[state.classes[shooter]].cooldown;
   if (piercing) next.cooldowns[shooter] = CLASS_META.mantis.cooldown;
 
   const laser = traceLaser(next.board, shooter, { piercing, destroy: true, collectPoints });
+  for (const hit of laser.hits) {
+    if (hit.effect === 'destroyed') rememberLoss(next, hit.piece);
+  }
   const pharaohHit = laser.hits.find((hit) => hit.effect === 'pharaoh');
   next.ply = state.ply + 1;
   next.lastAction = { ...action };
@@ -393,6 +483,11 @@ export function applyAction(state, action, options = {}) {
     next.winReason = pharaohHit.owner === shooter ? 'self' : 'pharaoh';
     next.current = shooter;
   } else {
+    // A stunned piece misses exactly one of its owner's turns. Statuses tick
+    // after that owner acts, not when the opponent applies the stun.
+    for (const piece of next.board) {
+      if (piece?.owner === shooter && piece.stun > 0) piece.stun--;
+    }
     next.current = opponent(shooter);
     if (next.cooldowns[next.current] > 0) next.cooldowns[next.current]--;
   }
@@ -464,8 +559,14 @@ export function traceLaser(board, shooter, { piercing = false, destroy = false, 
     if (!piece) continue;
 
     if (piece.type === 'pharaoh') {
-      recordHit(at, piece, 'pharaoh');
-      effect = 'pharaoh';
+      if (piece.shielded) {
+        recordHit(at, piece, 'shielded');
+        effect = 'shielded';
+        if (destroy) board[at].shielded = false;
+      } else {
+        recordHit(at, piece, 'pharaoh');
+        effect = 'pharaoh';
+      }
       break;
     }
     if (piece.type === 'sphinx') {
@@ -532,11 +633,18 @@ export function traceLaser(board, shooter, { piercing = false, destroy = false, 
 
 export function actionNotation(action) {
   if (!action) return '—';
-  const prefix = action.piercing ? '⚡ ' : '';
+  const abilityIcon = CLASS_META[action.classId]?.icon || '✦';
+  const prefix = action.piercing ? '⚡ ' : action.ability && !['deploy', 'fly'].includes(action.kind) ? `${abilityIcon} ` : '';
   switch (action.kind) {
     case 'move': return `${prefix}${squareName(action.from)} → ${squareName(action.to)}`;
     case 'swap': return `${prefix}${squareName(action.from)} ⇄ ${squareName(action.to)}`;
     case 'fly': return `${prefix}${squareName(action.from)} ⇢ ${squareName(action.to)}`;
+    case 'feint': return `${prefix}${squareName(action.from)} → ${squareName(action.to)} ${dirArrow(action.dir)}`;
+    case 'charge': return `${prefix}${squareName(action.from)} ⇒ ${squareName(action.to)}`;
+    case 'push': return `${prefix}${squareName(action.from)} ⇒ ${squareName(action.at)} → ${squareName(action.to)}`;
+    case 'sting': return `${prefix}${squareName(action.from)} → ${squareName(action.at)}`;
+    case 'guard': return `${prefix}${squareName(action.at)}`;
+    case 'revive': return `${prefix}${squareName(action.at)}`;
     case 'rotate': return `${prefix}${squareName(action.at)} ${action.side > 0 ? '↻' : '↺'}`;
     case 'deploy': return `${prefix}◇ ${squareName(action.at)} ${dirArrow(action.dir)}`;
     default: return `${prefix}${action.kind}`;
@@ -545,8 +653,10 @@ export function actionNotation(action) {
 
 export function positionKey(state) {
   const pieces = state.board.map((piece) => (
-    piece ? `${piece.owner}:${piece.type}:${piece.dir}:${piece.temporary ? 1 : 0}` : '.'
+    piece ? `${piece.owner}:${piece.type}:${piece.dir}:${piece.temporary ? 1 : 0}:${piece.stun || 0}:${piece.shielded ? 1 : 0}` : '.'
   )).join('|');
+  const graveyard = OWNERS.map((owner) => (state.graveyard?.[owner] || [])
+    .map((piece) => `${piece.type}:${piece.dir}`).join(',')).join(';');
   return [
     state.current,
     state.classes.silver,
@@ -554,6 +664,7 @@ export function positionKey(state) {
     state.cooldowns.silver,
     state.cooldowns.red,
     pieces,
+    graveyard,
   ].join(';');
 }
 
@@ -562,6 +673,8 @@ export function laserOutcomeText(laser) {
   const destroyed = laser.hits.filter((hit) => hit.effect === 'destroyed' || hit.effect === 'echo');
   const pharaoh = laser.hits.find((hit) => hit.effect === 'pharaoh');
   if (pharaoh) return `Фараон ${pharaoh.owner === 'silver' ? 'серебра' : 'красных'} поражён`;
+  const shielded = laser.hits.find((hit) => hit.effect === 'shielded');
+  if (shielded) return `Щит фараона поглотил лазер · ${squareName(shielded.at)}`;
   if (destroyed.length) {
     return `Уничтожено: ${destroyed.length} · ${destroyed.map((hit) => squareName(hit.at)).join(', ')}`;
   }

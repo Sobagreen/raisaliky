@@ -18,7 +18,7 @@ import {
   opponent,
 } from './khet/engine.js';
 import { JungleAudio } from './khet/audio.js';
-import { HERO_ASSETS, GENERATOR_URL, heroImage, heroPosition } from './khet/assets.js';
+import { HERO_ASSETS, GENERATOR_URL, heroImage, heroPosition, classVisual } from './khet/assets.js';
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -26,8 +26,6 @@ const audio = new JungleAudio();
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
 const DIR_NAMES = { N: 'север', E: 'восток', S: 'юг', W: 'запад' };
 const DIR_SHORT = { N: 'С', E: 'В', S: 'Ю', W: 'З' };
-const CLASS_ICONS = { mantis: '⚡', badger: '◇', butterfly: '⇢' };
-const CLASS_MARKS = { mantis: 'M', badger: 'B', butterfly: 'F' };
 const TYPE_BADGES = { pharaoh: 'F', anubis: 'A', pyramid: 'P', scarab: 'S', sphinx: 'X', echo: 'E' };
 const ROTATION = { N: 0, E: 90, S: 180, W: 270 };
 const MIRROR_ANGLE = { N: -45, E: 45, S: 135, W: -135 };
@@ -62,8 +60,20 @@ function ownerName(owner) {
   return owner === 'silver' ? 'Серебро' : 'Красные';
 }
 
-function classMeta(owner) {
-  return CLASS_META[state.classes[owner]];
+function formatTurns(number) {
+  const mod100 = number % 100;
+  const mod10 = number % 10;
+  const word = mod100 >= 11 && mod100 <= 14 ? 'ходов' : mod10 === 1 ? 'ход' : mod10 >= 2 && mod10 <= 4 ? 'хода' : 'ходов';
+  return `${number} ${word}`;
+}
+
+function applyClassVisual(image, classId) {
+  const visual = classVisual(classId);
+  image.src = visual.preview;
+  image.style.objectPosition = visual.position;
+  image.style.filter = visual.hue ? `hue-rotate(${visual.hue}deg) saturate(1.35)` : '';
+  image.dataset.testModel = visual.testModel ? 'true' : 'false';
+  return visual;
 }
 
 function isHumanTurn() {
@@ -79,7 +89,9 @@ function currentClassId() {
 }
 
 function pieceDescription(piece) {
-  return PIECE_META[piece.type]?.description || '';
+  const base = PIECE_META[piece.type]?.description || '';
+  const status = [piece.stun > 0 ? `Парализована: пропустит ${formatTurns(piece.stun)}.` : '', piece.shielded ? 'Щит поглотит одно попадание в фараона.' : ''].filter(Boolean).join(' ');
+  return [base, status].filter(Boolean).join(' ');
 }
 
 function pieceLabel(piece) {
@@ -123,11 +135,9 @@ function renderPlayers() {
   for (const owner of ['red', 'silver']) {
     const classId = state.classes[owner];
     const meta = CLASS_META[classId];
-    const hero = HERO_ASSETS[classId];
     const avatar = $(`#${owner}Avatar`);
-    avatar.src = hero.preview;
-    avatar.alt = meta.name;
-    avatar.style.objectPosition = hero.position;
+    const visual = applyClassVisual(avatar, classId);
+    avatar.alt = `${meta.name}${visual.testModel ? ' — тестовая модель' : ''}`;
     $(`#${owner}Name`).textContent = meta.name;
     $(`#${owner}Class`).textContent = meta.title;
     $(`#${owner}Pieces`).textContent = countPieces(state.board, owner);
@@ -135,6 +145,8 @@ function renderPlayers() {
     cooldown.textContent = cooldownText(owner);
     cooldown.classList.toggle('is-cooling', state.cooldowns[owner] > 0);
     const panel = $(`#${owner}Panel`);
+    panel.style.setProperty('--class-color', visual.color);
+    panel.classList.toggle('is-test-class', visual.testModel);
     const active = state.current === owner && !state.winner && !manualDraw;
     panel.classList.toggle('is-active', active);
     const status = $(`#${owner}Status`);
@@ -183,21 +195,28 @@ function actionOrigin(action) {
 }
 
 function actionTarget(action) {
-  return action?.to ?? action?.at ?? null;
+  return action?.target ?? action?.to ?? action?.at ?? null;
+}
+
+function actionDestination(action) {
+  return action?.kind === 'push' ? action.to : actionTarget(action);
 }
 
 function uiActions() {
   if (busy || !isHumanTurn() || state.winner || manualDraw) return [];
+  const classId = currentClassId();
+  const meta = CLASS_META[classId];
   let actions = getBaseActions(state);
-  if (abilityMode === 'deploy') {
-    return actions.filter((action) => action.kind === 'deploy' && action.dir === deployDir);
-  }
-  actions = actions.filter((action) => action.kind !== 'deploy');
-  if (abilityMode === 'fly') {
-    actions = actions.filter((action) => action.kind === 'fly');
+  const abilityActive = meta.activation !== 'arm' && abilityMode === classId;
+
+  if (abilityActive) {
+    actions = actions.filter((action) => action.ability);
+    if (classId === 'badger') actions = actions.filter((action) => action.kind === 'deploy' && action.dir === deployDir);
   } else {
-    actions = actions.filter((action) => action.kind !== 'fly');
+    actions = actions.filter((action) => !action.ability);
   }
+
+  if (abilityActive && meta.global) return actions;
   if (selected === null) return [];
   return actions.filter((action) => actionOrigin(action) === selected);
 }
@@ -208,8 +227,11 @@ function makePieceElement(piece, at, action, laser) {
   element.dataset.pieceId = piece.id;
   element.style.setProperty('--rotation', `${ROTATION[piece.dir] || 0}deg`);
   element.style.setProperty('--mirror-angle', `${MIRROR_ANGLE[piece.dir] || 0}deg`);
-  element.title = `${pieceLabel(piece)} · ${DIR_NAMES[piece.dir]}`;
-  if (action && (actionTarget(action) === at || (action.kind === 'rotate' && action.at === at))) {
+  const statusText = [piece.stun > 0 ? 'парализована' : '', piece.shielded ? 'щит фараона' : ''].filter(Boolean).join(' · ');
+  element.title = `${pieceLabel(piece)} · ${DIR_NAMES[piece.dir]}${statusText ? ` · ${statusText}` : ''}`;
+  element.classList.toggle('is-stunned', piece.stun > 0);
+  element.classList.toggle('is-shielded', Boolean(piece.shielded));
+  if (action && (actionDestination(action) === at || (action.kind === 'rotate' && action.at === at))) {
     element.classList.add('is-just-moved');
   }
   if (animationView?.abilityPieceId === piece.id) element.classList.add('is-ability');
@@ -244,8 +266,14 @@ function makePieceElement(piece, at, action, laser) {
   dir.className = 'piece__dir-label';
   dir.textContent = dirArrow(piece.dir);
   element.append(dir);
+  if (statusText) {
+    const status = document.createElement('span');
+    status.className = 'piece__status';
+    status.textContent = piece.shielded ? '⬡' : '✹';
+    element.append(status);
+  }
 
-  if (laser?.hits.some((hit) => hit.at === at && ['destroyed', 'echo', 'pharaoh'].includes(hit.effect))) {
+  if (laser?.hits.some((hit) => hit.at === at && ['destroyed', 'echo', 'pharaoh', 'shielded'].includes(hit.effect))) {
     element.classList.add('is-ability');
   }
   return element;
@@ -281,6 +309,7 @@ function renderLaser(laser) {
 
 function renderBoard() {
   const board = $('#board');
+  board.style.setProperty('--class-color', CLASS_META[currentClassId()].color);
   const viewState = animationView?.state || state;
   const action = animationView?.action || state.lastAction;
   const laser = animationView?.laser || null;
@@ -292,7 +321,7 @@ function renderBoard() {
     if (target === null || target === undefined) continue;
     if (!targets.has(target)) targets.set(target, item);
   }
-  const hitCells = new Set((laser?.hits || []).filter((hit) => ['destroyed', 'echo', 'pharaoh'].includes(hit.effect)).map((hit) => hit.at));
+  const hitCells = new Set((laser?.hits || []).filter((hit) => ['destroyed', 'echo', 'pharaoh', 'shielded'].includes(hit.effect)).map((hit) => hit.at));
   const fragment = document.createDocumentFragment();
 
   for (let r = 7; r >= 0; r--) {
@@ -309,12 +338,13 @@ function renderBoard() {
       if ((r + c) % 2 === 1) cell.classList.add('board-cell--alt');
       if (zone) cell.classList.add(`zone-${zone}`);
       if (selected === at && !animationView) cell.classList.add('is-selected');
-      if (action && actionOrigin(action) === at && action.kind !== 'rotate' && action.kind !== 'deploy') cell.classList.add('is-last-from');
-      if (action && actionTarget(action) === at) cell.classList.add('is-last-to');
+      if (action && actionOrigin(action) === at && actionOrigin(action) !== actionDestination(action) && action.kind !== 'rotate' && action.kind !== 'deploy') cell.classList.add('is-last-from');
+      if (action && actionDestination(action) === at) cell.classList.add('is-last-to');
       if (hitCells.has(at)) cell.classList.add('is-hit');
       const targetAction = targets.get(at);
       if (targetAction) {
         cell.classList.add('is-legal');
+        if (targetAction.ability) cell.classList.add('is-class-ability');
         if (targetAction.kind === 'fly') cell.classList.add('is-fly');
         if (targetAction.kind === 'deploy') cell.classList.add('is-deploy');
       }
@@ -348,14 +378,11 @@ function renderBoard() {
 function renderSelection() {
   const piece = selected === null ? null : state.board[selected];
   const actions = uiActions();
+  const activeMeta = abilityMode ? CLASS_META[abilityMode] : null;
   if (!piece) {
-    $('#selectionIcon').textContent = '⌖';
-    $('#selectionName').textContent = abilityMode === 'deploy' ? 'Установка эхо-зеркала' : abilityMode === 'fly' ? 'Режим полёта' : 'Фигура не выбрана';
-    $('#selectionDescription').textContent = abilityMode === 'deploy'
-      ? 'Выбери подсвеченную свободную клетку. Зеркало появится сразу, затем последует выстрел.'
-      : abilityMode === 'fly'
-        ? 'Выбери свою фигуру; фиолетовые клетки показывают полёт ровно на две клетки.'
-        : 'Нажми на свою фигуру, чтобы увидеть доступные действия.';
+    $('#selectionIcon').textContent = activeMeta?.icon || '⌖';
+    $('#selectionName').textContent = activeMeta?.title || 'Фигура не выбрана';
+    $('#selectionDescription').textContent = activeMeta?.hint || 'Нажми на свою фигуру, чтобы увидеть доступные действия.';
     $('#selectionDir').textContent = '—';
   } else {
     $('#selectionIcon').textContent = PIECE_META[piece.type]?.symbol || '·';
@@ -368,8 +395,7 @@ function renderSelection() {
   $('#rotateLeft').disabled = !left;
   $('#rotateRight').disabled = !right;
   $('#cancelSelection').disabled = selected === null && !abilityMode && !piercingArmed;
-  if (abilityMode === 'deploy') $('#actionHint').textContent = 'Установка заменяет обычное действие. Выбранный угол можно изменить до клика по клетке.';
-  else if (abilityMode === 'fly') $('#actionHint').textContent = 'Полёт заменяет обычное действие. Можно перелететь через фигуру, но нельзя приземлиться на неё.';
+  if (activeMeta) $('#actionHint').textContent = activeMeta.hint;
   else if (piercingArmed) $('#actionHint').textContent = 'Пробивной лазер вооружён. Следующее действие завершится усиленным выстрелом; КД начнётся после него.';
   else $('#actionHint').textContent = 'Ход выполняется сразу, после него автоматически стреляет твой сфинкс. Предпросмотр трассы отключён по правилам Khet.';
 }
@@ -380,34 +406,34 @@ function renderAbility() {
   const meta = CLASS_META[classId];
   const cooldown = state.cooldowns[owner];
   const max = meta.cooldown;
-  $('#abilityClassMark').textContent = CLASS_MARKS[classId];
-  $('#abilityIcon').textContent = CLASS_ICONS[classId];
+  const active = meta.activation !== 'arm' && abilityMode === classId;
+  const actions = getBaseActions(state);
+  const hasAbility = meta.activation === 'arm'
+    ? actions.some((action) => !action.ability)
+    : actions.some((action) => action.ability);
+  $('#abilityClassMark').textContent = meta.mark;
+  $('#abilityIcon').textContent = meta.icon;
   $('#abilityName').textContent = meta.title;
-  $('#abilityOwner').textContent = `${meta.name} · ${ownerName(owner).toLowerCase()}`;
+  $('#abilityOwner').textContent = `${meta.name} · ${ownerName(owner).toLowerCase()}${meta.testModel ? ' · тест' : ''}`;
   $('#abilityDescription').textContent = meta.description;
   $('#abilityCooldown').textContent = cooldown === 0 ? 'ГОТОВО К ПРИМЕНЕНИЮ' : `ВОССТАНОВЛЕНИЕ · ${ownerLabel(owner)}`;
   $('#abilityCooldownNumber').textContent = `${cooldown} / ${max}`;
   $('#cooldownBar').style.width = `${cooldown === 0 ? 100 : Math.max(0, (max - cooldown) / max * 100)}%`;
+  $('.ability-panel').style.setProperty('--class-color', meta.color);
   const button = $('#abilityButton');
-  button.classList.toggle('is-armed', classId === 'mantis' && piercingArmed);
+  button.classList.toggle('is-armed', (classId === 'mantis' && piercingArmed) || active);
+  button.querySelector('span').textContent = classId === 'mantis' && piercingArmed
+    ? 'Отменить вооружение'
+    : active ? 'Отменить способность' : meta.button;
+  button.querySelector('b').textContent = meta.icon;
   const unavailable = busy || !isHumanTurn() || Boolean(state.winner) || manualDraw || cooldown > 0;
-  if (classId === 'mantis') {
-    button.querySelector('span').textContent = piercingArmed ? 'Отменить вооружение' : 'Вооружить лазер';
-    button.querySelector('b').textContent = '⚡';
-    button.disabled = unavailable;
-    $('#abilityModeHint').textContent = piercingArmed ? 'Лазер вооружён. Отмени или выполни обычное действие.' : 'Активация бесплатная: затем сделай обычный ход или поворот.';
-  } else if (classId === 'badger') {
-    button.querySelector('span').textContent = abilityMode === 'deploy' ? 'Отменить установку' : 'Поставить эхо-зеркало';
-    button.querySelector('b').textContent = '◇';
-    button.disabled = busy || !isHumanTurn() || Boolean(state.winner) || manualDraw || (cooldown > 0 && abilityMode !== 'deploy');
-    $('#abilityModeHint').textContent = abilityMode === 'deploy' ? 'Режим установки активен. Действие заменит обычный ход.' : 'Установка заменяет обычное действие и сразу завершается выстрелом.';
-  } else {
-    button.querySelector('span').textContent = abilityMode === 'fly' ? 'Отменить полёт' : 'Активировать полёт';
-    button.querySelector('b').textContent = '⇢';
-    button.disabled = busy || !isHumanTurn() || Boolean(state.winner) || manualDraw || (cooldown > 0 && abilityMode !== 'fly');
-    $('#abilityModeHint').textContent = abilityMode === 'fly' ? 'Выбери фигуру и фиолетовую клетку приземления.' : 'Полёт заменяет обычное действие и сразу завершается выстрелом.';
-  }
-  $('#deployDirections').classList.toggle('hidden', !(classId === 'badger' && abilityMode === 'deploy'));
+  button.disabled = unavailable || (!hasAbility && !active);
+  if (cooldown > 0) $('#abilityModeHint').textContent = `Способность восстановится через ${formatTurns(cooldown)}.`;
+  else if (!hasAbility && classId === 'phoenix') $('#abilityModeHint').textContent = 'Пока нет потерянных фигур: возрождать некого.';
+  else if (!hasAbility && classId === 'crocodile') $('#abilityModeHint').textContent = 'Щит уже активен и ждёт попадания.';
+  else if (!hasAbility) $('#abilityModeHint').textContent = 'Сейчас нет легальных целей для этой способности.';
+  else $('#abilityModeHint').textContent = `${meta.hint} Кулдаун: ${formatTurns(max)}.`;
+  $('#deployDirections').classList.toggle('hidden', !(classId === 'badger' && active));
   $('#deployN').classList.toggle('is-selected', deployDir === 'N');
   $('#deployE').classList.toggle('is-selected', deployDir === 'E');
 }
@@ -435,7 +461,7 @@ function renderLog() {
     top.append(player, action);
     const result = document.createElement('span');
     result.className = 'log-entry__result';
-    result.textContent = laserOutcomeText(entry.laser);
+    result.textContent = [entry.note, laserOutcomeText(entry.laser)].filter(Boolean).join(' · ');
     body.append(top, result);
     item.append(index, body);
     list.append(item);
@@ -536,23 +562,52 @@ function openSetup() {
   openModal('setupModal');
 }
 
+function renderClassOptions() {
+  for (const owner of ['silver', 'red']) {
+    const select = $(`#setup${owner === 'silver' ? 'Silver' : 'Red'}Class`);
+    select.replaceChildren();
+    for (const [classId, meta] of Object.entries(CLASS_META)) {
+      const option = document.createElement('option');
+      option.value = classId;
+      option.textContent = `${meta.name} · ${meta.title}${meta.testModel ? ' · тест' : ''}`;
+      select.append(option);
+    }
+    select.value = owner === 'silver' ? 'mantis' : 'badger';
+  }
+}
+
+function renderClassHelp() {
+  const grid = $('#classHelpGrid');
+  grid.replaceChildren();
+  for (const meta of Object.values(CLASS_META)) {
+    const item = document.createElement('div');
+    item.style.setProperty('--class-color', meta.color);
+    const title = document.createElement('b');
+    title.textContent = `${meta.icon} ${meta.name} · ${formatTurns(meta.cooldown)}${meta.testModel ? ' · ТЕСТ' : ''}`;
+    const description = document.createElement('p');
+    description.textContent = meta.description;
+    item.append(title, description);
+    grid.append(item);
+  }
+}
+
 function updateSetup() {
   const local = $('#modeSelect').value === 'local';
   $('#humanSideRow').classList.toggle('hidden', local);
   for (const owner of ['silver', 'red']) {
     const classId = $(`#setup${owner === 'silver' ? 'Silver' : 'Red'}Class`).value;
     const meta = CLASS_META[classId];
-    const hero = HERO_ASSETS[classId];
     const image = $(`#setup${owner === 'silver' ? 'Silver' : 'Red'}Preview`);
-    image.src = hero.preview;
-    image.style.objectPosition = hero.position;
-    $(`#setup${owner === 'silver' ? 'Silver' : 'Red'}Name`).textContent = `${meta.name}: ${meta.description}`;
+    const visual = applyClassVisual(image, classId);
+    image.alt = `${meta.name}${visual.testModel ? ' — тестовая цветная модель' : ''}`;
+    $(`#setup${owner === 'silver' ? 'Silver' : 'Red'}Name`).textContent = `${meta.name}: ${meta.description}${visual.testModel ? ' Тестовый окрас существующего превью; отдельной .blend-модели пока нет.' : ''}`;
   }
 }
 
 function chooseBoardAction(actions) {
   if (actions.length === 1) return actions[0];
-  const priority = abilityMode === 'fly' ? ['fly', 'move', 'swap'] : ['swap', 'move', 'fly', 'deploy'];
+  if (actions[0]?.ability) return actions[0];
+  const priority = ['swap', 'move'];
   for (const kind of priority) {
     const found = actions.find((action) => action.kind === kind);
     if (found) return found;
@@ -572,8 +627,8 @@ function onBoardClick(event) {
     performAction(chooseBoardAction(targetActions));
     return;
   }
-  if (abilityMode === 'deploy') {
-    showBoardToast('Выбери подсвеченную свободную клетку или отмени установку.');
+  if (abilityMode && CLASS_META[abilityMode]?.global) {
+    showBoardToast(CLASS_META[abilityMode]?.hint || 'Выбери подсвеченную цель или отмени способность.');
     audio.play('error');
     return;
   }
@@ -595,6 +650,25 @@ function onBoardClick(event) {
 
 function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function actionEffectText(action, nextState) {
+  if (!action.ability) return '';
+  switch (action.kind) {
+    case 'rotate': return `Дальний поворот · ${squareName(action.at)}`;
+    case 'fly': return `Полёт · ${squareName(action.from)} → ${squareName(action.to)}`;
+    case 'deploy': return `Эхо-зеркало установлено · ${squareName(action.at)}`;
+    case 'feint': return `Рывок с разворотом · ${squareName(action.to)} ${dirArrow(action.dir)}`;
+    case 'charge': return `Таран уничтожил цель · ${squareName(action.to)}`;
+    case 'push': return `Толчок · ${squareName(action.at)} → ${squareName(action.to)}`;
+    case 'sting': return `Паралич на один ход · ${squareName(action.at)}`;
+    case 'guard': return `Щит фараона активирован · ${squareName(action.at)}`;
+    case 'revive': {
+      const piece = nextState.board[action.at];
+      return `Возрождение · ${piece ? PIECE_META[piece.type]?.name : 'фигура'} на ${squareName(action.at)}`;
+    }
+    default: return CLASS_META[action.classId]?.title || 'Способность применена';
+  }
 }
 
 async function performAction(action, { ai = false } = {}) {
@@ -630,12 +704,16 @@ async function performAction(action, { ai = false } = {}) {
   }
   animationView = { state: display, laser: result.laser, action: actualAction, abilityPieceId: actualAction.piercing ? result.laser.hits[0]?.pieceId : null };
   state = next;
-  history.push({ ply: state.ply, owner: shooter, action: actualAction, laser: result.laser });
+  const note = actionEffectText(actualAction, next);
+  history.push({ ply: state.ply, owner: shooter, action: actualAction, laser: result.laser, note });
   const key = positionKey(state);
   positionCounts.set(key, (positionCounts.get(key) || 0) + 1);
   currentAiResult = ai ? currentAiResult : null;
 
-  audio.play(actualAction.kind === 'rotate' ? 'rotate' : actualAction.kind === 'deploy' ? 'deploy' : actualAction.kind === 'fly' ? 'fly' : 'move');
+  const actionSound = actualAction.ability
+    ? actualAction.kind === 'rotate' ? 'rotate' : ['fly', 'feint'].includes(actualAction.kind) ? 'fly' : 'deploy'
+    : actualAction.kind === 'rotate' ? 'rotate' : 'move';
+  audio.play(actionSound);
   setTimeout(() => {
     if (serial === actionSerial && session === sessionSerial) audio.play(actualAction.piercing ? 'piercing' : 'laser');
   }, reducedMotion ? 0 : 150);
@@ -645,7 +723,7 @@ async function performAction(action, { ai = false } = {}) {
     }, reducedMotion ? 0 : 650);
   }
   refresh();
-  showBoardToast(laserOutcomeText(result.laser), reducedMotion ? 800 : 2200);
+  showBoardToast([note, laserOutcomeText(result.laser)].filter(Boolean).join(' · '), reducedMotion ? 800 : 2200);
   await wait(reducedMotion ? 40 : 1120);
   if (serial !== actionSerial || session !== sessionSerial) return;
   animationView = null;
@@ -763,26 +841,28 @@ function toggleAbility() {
   if (busy || !isHumanTurn() || state.winner || manualDraw) return;
   const owner = state.current;
   const classId = state.classes[owner];
+  const meta = CLASS_META[classId];
   if (state.cooldowns[owner] > 0 && !abilityMode) {
     audio.play('error');
-    showToast(`Способность восстановится через ${state.cooldowns[owner]} своих ходов.`);
+    showToast(`Способность восстановится через ${formatTurns(state.cooldowns[owner])}.`);
     return;
   }
-  if (classId === 'mantis') {
+  selected = null;
+  if (meta.activation === 'arm') {
     piercingArmed = !piercingArmed;
     abilityMode = null;
-    selected = null;
     audio.play('ui');
-  } else if (classId === 'badger') {
-    abilityMode = abilityMode === 'deploy' ? null : 'deploy';
-    piercingArmed = false;
-    selected = null;
-    audio.play('deploy');
   } else {
-    abilityMode = abilityMode === 'fly' ? null : 'fly';
+    const hasAbility = getBaseActions(state).some((action) => action.ability);
+    if (!hasAbility && abilityMode !== classId) {
+      showToast(classId === 'phoenix' ? 'Сначала потеряйте фигуру: возрождать пока некого.' : 'Сейчас нет легальных целей для способности.');
+      audio.play('error');
+      refresh();
+      return;
+    }
+    abilityMode = abilityMode === classId ? null : classId;
     piercingArmed = false;
-    selected = null;
-    audio.play('fly');
+    audio.play(['butterfly', 'fox'].includes(classId) ? 'fly' : classId === 'badger' ? 'deploy' : 'ui');
   }
   refresh();
 }
@@ -893,6 +973,8 @@ window.KhetGame = {
 
 bindEvents();
 renderModels();
+renderClassOptions();
+renderClassHelp();
 positionCounts.set(positionKey(state), 1);
 updateSetup();
 refresh();

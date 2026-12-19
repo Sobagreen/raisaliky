@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  CLASS_IDS,
   createEmptyState,
   createInitialState,
   putPiece,
@@ -12,7 +13,7 @@ import {
 import { findBestAction, evaluateState, WIN_SCORE } from '../src/khet/ai.js';
 
 function sameAction(a, b) {
-  return a && b && ['kind', 'from', 'to', 'at', 'side', 'dir', 'piercing']
+  return a && b && ['kind', 'from', 'to', 'at', 'target', 'side', 'dir', 'piercing', 'ability', 'classId']
     .every((key) => a[key] === b[key]);
 }
 
@@ -68,6 +69,17 @@ test('AI returns a legal action and never exceeds depth four on the classic boar
   assert.ok(result.nodes > 0);
   assert.ok(legal.some((action) => sameAction(action, result.action)));
   assert.equal(positionKey(state).length > 0, true);
+});
+
+test('AI returns a legal action for every one of the ten classes', () => {
+  for (const classId of CLASS_IDS) {
+    const state = createInitialState({ silverClass: classId, redClass: 'mantis' });
+    const legal = getLegalActions(state, { includePiercing: true });
+    const result = findBestAction(state, { maxDepth: 2, timeMs: 180, rootLimit: 20 });
+    assert.ok(result.action, `${classId} returned no action`);
+    assert.ok(legal.some((action) => sameAction(action, result.action)), `${classId} returned an illegal action`);
+    assert.ok(result.depth >= 1 && result.depth <= 2);
+  }
 });
 
 test('static evaluation rewards enemy pharaoh threats and penalizes own exposure', () => {

@@ -1,6 +1,6 @@
 # Khet — Jungle Protocol
 
-Main browser game in this repository: a playable **Khet 2.0 / laser chess** implementation with the Classic 10×8 setup, three additional hero classes, animated laser traces, local two-player mode, and a threat-aware AI bot. The previous Raisaliky Match‑3 application is preserved in [`archive/raisaliky-match3/`](archive/raisaliky-match3/).
+Main browser game in this repository: a playable **Khet 2.0 / laser chess** implementation with the Classic 10×8 setup, **ten hero classes**, animated laser traces, local two-player mode, a threat-aware AI bot, and a **headless bot-vs-bot self-play tool**. The previous Raisaliky Match‑3 application is preserved in [`archive/raisaliky-match3/`](archive/raisaliky-match3/).
 
 ## Run
 
@@ -12,9 +12,10 @@ npm run dev -- --port 5173
 Open the Vite URL. The root page is Khet; the archive is available at `/archive/raisaliky-match3/` and through the in-game link.
 
 ```bash
-npm test                 # rules + AI tests
+npm test                 # rules, classes, AI and simulation tests
 npm run build            # production build, including the archive
 npm run preview -- --port 4173
+npm run simulate -- --help
 ```
 
 The Vite development and preview servers bind to `0.0.0.0` and allow Arena `.e2b.app` preview hosts.
@@ -23,32 +24,39 @@ The Vite development and preview servers bind to `0.0.0.0` and allow Arena `.e2b
 
 - Classic Khet 2.0 arrangement: 13 pieces per side including the Sphinx; silver moves first.
 - One action per turn: move one square in any of eight directions **or** rotate 90°. The laser then fires automatically; there is no pre-move laser preview.
-- Pyramid reflection/vulnerability, double-sided indestructible Scarab, frontal Anubis immunity, stationary rotatable Sphinx, and Pharaoh loss on any hit—including friendly fire.
+- Pyramid reflection/vulnerability, double-sided indestructible Scarab, frontal Anubis immunity, stationary rotatable Sphinx, and Pharaoh loss on any unshielded hit—including friendly fire.
 - Scarab swaps with an adjacent Pyramid or Anubis of either color, without rotating either piece. Both restricted-zone checks are applied to a swap.
 - Silver Ankh and red Eye of Horus restricted squares.
-- Threefold repetition can be claimed by the player to move. The position key includes orientations, classes, cooldowns, temporary mirrors, and the player to move.
+- Threefold repetition can be claimed by the player to move in the UI. The position key includes orientations, classes, cooldowns, stun/shield statuses, temporary mirrors, graveyard order, and the player to move.
 - A cyclic laser is stopped by a safety loop detector rather than hanging the browser.
 
 This is a fan implementation, not an official ThinkFun/Innovention product. Online multiplayer and the Eye of Horus/Tower of Kadesh expansions are not included.
 
 ## Hero classes
 
-Cooldowns are measured in **that player's own turns**. All three are ready on the first turn; after use, the cooldown starts decreasing at the beginning of that player's subsequent turns.
+Cooldowns are measured in **that player's own turns**. After use, the cooldown starts decreasing at the beginning of that player's subsequent turns. Unless noted otherwise, an ability replaces the normal action and is followed by the mandatory laser shot.
 
-| Class | Ability | Cost | Cooldown |
-|---|---|---|---:|
-| **Mantis / Богомол** | Arm the next laser before a normal action. It destroys vulnerable pieces and continues through them. A frontal Anubis, Sphinx, or Pharaoh still stops it. | Free arming + normal action | 5 |
-| **Honey badger / Медоед** | Deploy an echo mirror on any empty legal square. It reflects every incoming laser by 90°, then removes itself immediately after that reflection. | Replaces normal action | 7 |
-| **Butterfly / Бабочка** | Fly exactly two squares orthogonally or diagonally. The midpoint may be occupied; the destination must be empty and legal. | Replaces normal action | 6 |
+| Class | Ability | Cooldown | Model |
+|---|---|---:|---|
+| **Mantis / Богомол** | Arm the next laser before a normal action. It destroys vulnerable pieces and continues through them; a frontal Anubis, Sphinx, shielded Pharaoh, or Pharaoh stops it. | 5 | Original mantis |
+| **Honey badger / Медоед** | Deploy an echo mirror on an empty legal square. It reflects one incoming laser by 90°, then removes itself. | 7 | Original badger |
+| **Butterfly / Бабочка** | Fly exactly two squares orthogonally or diagonally over an occupied midpoint; the destination must be empty and legal. | 6 | Original butterfly |
+| **Owl / Сова** | Rotate any own non-Sphinx piece by 90° at any distance, then fire. | 4 | Cyan test tint |
+| **Scorpion / Скорпион** | Sting an adjacent enemy non-Sphinx/non-echo. It cannot move, rotate, or swap during its next turn; its laser properties still work. | 5 | Violet test tint |
+| **Crocodile / Крокодил** | Shield your Pharaoh. The shield absorbs one laser of either color instead of a loss, then disappears. It persists until hit and cannot be stacked. | 7 | Green test tint |
+| **Fox / Лиса** | Move one empty square orthogonally and automatically face the movement direction. No diagonal feint. | 5 | Orange test tint |
+| **Rhino / Носорог** | Charge an adjacent enemy Pyramid or Anubis, destroy it, and occupy its square when that square is legal for you. | 6 | Red test tint |
+| **Elephant / Слон** | Push an adjacent enemy non-Sphinx/non-echo one square farther along the same line. The destination must be empty and legal for the target's owner; you stay put. | 5 | Blue test tint |
+| **Phoenix / Феникс** | Revive your latest destroyed non-Pharaoh/non-Sphinx piece on an empty legal square with its previous facing. Loss order matters. | 8 | Gold test tint |
 
-The third ability was designed for this project. Echo mirrors cannot move, rotate, or be swapped by a Scarab. Multiple echo mirrors may exist if an earlier one has not yet been hit.
+The seven newest classes deliberately reuse **colour-coded test previews** of the four existing renders. They are labelled `ТЕСТ` in class selection and help; no fictitious extra `.blend` downloads are claimed.
 
 ## Controls
 
 - Click/tap your piece, then a highlighted destination.
 - Use **↺ / ↻** for rotation; `L` / `R` are keyboard alternatives.
 - Select the Sphinx to rotate its inward firing direction.
-- The class panel arms Mantis, enters Badger deployment mode, or enters Butterfly flight mode.
+- The class panel arms Mantis or enters the current class's targeting mode. Global abilities (Badger, Crocodile, Phoenix) highlight targets immediately; other abilities first require an origin piece.
 - `H` — rules, `N` — new game, `M` — music, `S` — sound effects, `Esc` — cancel/close.
 - Arrow keys move focus around the board; Enter activates a focused cell.
 - **Новая партия** chooses local hotseat or AI, the human side, and both classes.
@@ -57,12 +65,90 @@ The third ability was designed for this project. Echo mirrors cannot move, rotat
 
 `src/khet/ai.js` is independent of the DOM and runs in `src/khet/ai.worker.js` during browser play.
 
-- Iterative deepening up to **4 plies** (two actions per side), with the completed depth shown in the UI.
+- Iterative deepening up to **4 plies** in the browser (two actions per side), with the completed depth shown in the UI.
 - Alpha–beta pruning, transposition table, stable move ordering, and a full tactical sweep of root actions.
 - Deeper nodes use threat-aware candidate prioritization; this is selective search, not an exhaustive proof of every branch.
-- Evaluation includes material, mobility, Pharaoh safety, normal and piercing laser traces for both sides, developing beam proximity threats, and friendly-fire penalties.
-- Immediate wins are prioritized and immediate self-losses are removed when a safe alternative exists.
+- Evaluation includes material, mobility, Pharaoh safety, normal and piercing laser traces for both sides, developing beam proximity threats, friendly-fire penalties, stun, shields, and Phoenix graveyard potential.
+- Immediate wins are prioritized and immediate self-losses are removed when a safe alternative exists. A Crocodile shield is evaluated as protection, not as a Pharaoh win.
 - The worker has a 3.5-second iterative budget; a completed shallower iteration is used if the budget expires.
+
+## Headless bot-vs-bot self-play
+
+The simulator uses the **same rules and AI** as the browser, but no DOM, rendering, animation, audio, or worker UI. It runs directly in Node:
+
+```bash
+npm run simulate -- \
+  --games 20 \
+  --p1-class mantis --p1-depth 4 \
+  --p2-class owl --p2-depth 3 \
+  --time-ms 1000 \
+  --seed 42 \
+  --out simulations/mantis4-vs-owl3
+```
+
+Player classes and depths follow the **player number**, not the color. By default sides alternate: player 1 is silver in odd games and red in even games. Use `--fixed-sides` to keep player 1 silver throughout. This reduces first-player bias when comparing win rates.
+
+### Useful options
+
+| Option | Default | Meaning |
+|---|---:|---|
+| `--games N` | 2 | Number of games, 1–10000. |
+| `--p1-class ID`, `--p2-class ID` | `mantis`, `badger` | Any of the ten class IDs; `--p1 ID` / `--p2 ID` are aliases. |
+| `--p1-depth N`, `--p2-depth N` | 2, 2 | Requested maximum search depth in plies, 1–12. |
+| `--time-ms N` | 500 | Search budget per AI action. `0` means no time budget. Separate `--p1-time-ms` / `--p2-time-ms` overrides exist. |
+| `--root-limit N` | 40 | Root candidate limit after the full tactical sweep. |
+| `--seed N` | 20261219 | Reproducible random seed. |
+| `--opening N` | 4 | Seeded random **normal-action** opening plies. Terminal opening actions are rejected. Use `0` for no random opening. |
+| `--sides alternate\|fixed` | alternate | Side assignment policy; `--alternate-sides` and `--fixed-sides` are aliases. |
+| `--max-plies N` | 240 | Draw cap, including opening plies. |
+| `--out DIR` | unique `simulations/run-…` | Output directory. A custom directory must be empty if it already exists. |
+
+Run `npm run simulate -- --help` for the complete command reference and exact-depth examples.
+
+### Reproducibility and draws
+
+- The same config and seed produce the same actions and results. Different seeds vary the opening so a series does not merely repeat one deterministic game.
+- Random openings use normal moves/rotations only, never class abilities or piercing shots, and cannot directly end the game.
+- The simulator automatically records a draw on threefold repetition, at `--max-plies`, or when no legal action exists. Reasons are separated in the summary.
+- Requested depth is a maximum. A finite budget can produce a lower **completed depth**. These are counted as `shortfalls`/`aborted`.
+- Immediate wins and proven terminal scores can legitimately stop earlier; these are counted separately as `earlyExits`, not as budget failures.
+- `--time-ms 0` removes the time budget but does not make selective depth‑4 search instantaneous. Long games and large series can still take minutes.
+
+### Output files
+
+Each run directory contains:
+
+- `game-0001.log`, `game-0002.log`, … — full human-readable logs: config, side assignments, initial/final boards, every action, requested/completed depth, nodes, search time and score, laser path/reflections/hits, cooldowns, stun/shield statuses, graveyard, repetition count, board, and position key after every ply.
+- `game-0001.json`, … — the same structured per-game data for custom analysis.
+- `summary.txt` — the requested aggregate, including **player 1 wins, player 2 wins, draws, and average game length in plies and turns**.
+- `summary.json` — config, aggregate statistics, per-game compact results, depth shortfalls/early exits, side splits, reasons, and timings.
+- `summary.csv` — aggregate metrics.
+- `games.csv` — one row per game for spreadsheets and win-rate comparisons.
+
+Example summary lines:
+
+```text
+Победил игрок номер 1: 12 раз (60%)
+Победил игрок номер 2: 6 раз (30%)
+Ничьих: 2 (10%)
+Средняя длина партии: 84.6 полуходов / 42.3 ходов
+```
+
+Generated `simulations/` directories are **gitignored**; logs stay in the project workspace without bloating the PR. For a quick smoke test use depth 1–2 and a small `--max-plies`. Depth‑4 computation dominates runtime; removing rendering helps, but does not eliminate search cost.
+
+### Measured sample (sandbox, 19 December 2026 UTC)
+
+```bash
+npm run simulate -- --games 20 --p1-class owl --p1-depth 2 --p2-class scorpion --p2-depth 2 --time-ms 300 --opening 4 --max-plies 160 --seed 42 --out simulations/owl2-vs-scorpion2-sample20
+```
+
+- Output: `simulations/owl2-vs-scorpion2-sample20/` — 20 full `.log` files, 20 structured `.json` files, `summary.txt/.json/.csv`, and `games.csv`.
+- Wall time including log I/O: **4.17 s**. Player 1 / player 2 / draws: **8 / 3 / 9** (40% / 15% / 45%).
+- Average length: **24.8 plies / 12.4 turns**; 11 Pharaoh results and 9 repetition draws.
+- Budget depth shortfalls: **0**; proven terminal early exits: **11**. Every export was parsed and checked against its game's ply count; the first six action sequences reproduced an earlier six-game run exactly.
+- This is a functional sample, **not statistically significant evidence** that Owl is stronger. Use more seeds/games and identical depths when measuring a balance patch.
+
+A separate compute-bound check (`owl` depth 4 vs `scorpion` depth 4, one game capped at 6 plies, 1000 ms per action) took **4.63 s** and reported **3 budget shortfalls**. Thus headless depth‑2 series can be very fast, while requested depth‑4 play is not guaranteed to be instant.
 
 ## Blender heroes and other assets
 
@@ -75,32 +161,34 @@ The four original deliverables remain in [`jungle_chess_output/`](jungle_chess_o
 | Butterfly | [butterfly_mirror_wings.blend](jungle_chess_output/butterfly_mirror_wings.blend) | [PNG](jungle_chess_output/butterfly_mirror_wings_preview.png) |
 | Turtle | [turtle_cracked_belly.blend](jungle_chess_output/turtle_cracked_belly.blend) | [PNG](jungle_chess_output/turtle_cracked_belly_preview.png) |
 
-The **Модели** dialog offers every `.blend`, PNG, and the shared [`blender_jungle_chess.py`](blender_jungle_chess.py) generator. Browser pieces use the real rendered PNGs; the browser does **not** claim to execute Blender rigs. Each downloadable scene retains its four Actions, NLA controllers, two cameras, and identical 378-object jungle pedestal. See the [asset guide](jungle_chess_output/README.md) for `CTRL | Animation clip` → `clip` = 0…3 and regeneration commands.
+The **Модели** dialog offers every original `.blend`, PNG, and the shared [`blender_jungle_chess.py`](blender_jungle_chess.py) generator. Browser pieces use the real rendered PNGs; the browser does **not** claim to execute Blender rigs. Each downloadable scene retains its four Actions, NLA controllers, two cameras, and identical 378-object jungle pedestal. See the [asset guide](jungle_chess_output/README.md) for `CTRL | Animation clip` → `clip` = 0…3 and regeneration commands.
 
 ## Music and sound
 
 `src/khet/audio.js` synthesizes an original generative jungle score with WebAudio: minor pads, plucked melodies, bass, hand drums, shakers, filtered noise, and bird-like chirps. It also synthesizes selection, movement, rotation, deployment, flight, piercing/normal laser, impact, victory, and defeat effects. There are no external audio requests or sampled melodies. Audio starts after a user gesture because of browser autoplay policy; music and effects have separate toggles.
 
-The same synthesis approach can be adapted to chiptune, lo-fi, orchestral-style themes, menu loops, or short stingers. Spoken voiceover is separate from music and is not singing.
-
 ## Project layout
 
-- `index.html`, `src/main.js`, `src/style.css` — main game and responsive UI.
-- `src/khet/engine.js` — pure rules, laser tracing, classes, notation, position keys.
+- `index.html`, `src/main.js`, `src/style.css` — main game and responsive ten-class UI.
+- `src/khet/classes.js` — shared class metadata, colors, icons, descriptions, and cooldowns.
+- `src/khet/engine.js` — pure rules, lasers, all class actions, statuses, graveyard, notation, and position keys.
 - `src/khet/ai.js`, `src/khet/ai.worker.js` — search and evaluation.
+- `src/khet/simulation.js` — reproducible headless games, hooks, aggregates, and summary formatting.
+- `scripts/simulate.js` — CLI parser, full log formatters, and file exports.
 - `src/khet/audio.js` — procedural music and effects.
-- `src/khet/assets.js` — bundled model/preview/download URLs.
-- `tests/` — Node test suites for rules and AI.
+- `src/khet/assets.js` — bundled model/preview/download URLs and test-class color mapping.
+- `tests/` — Node test suites for rules, all classes, AI, and simulation/CLI.
+- `simulations/` — generated self-play logs, ignored by Git.
 - `archive/raisaliky-match3/` — previous Match‑3 source and images, still buildable.
 - `jungle_chess_output/`, `blender_jungle_chess.py` — original Blender deliverables.
 
 ## Verification
 
-- `npm test`: 24 passing tests covering setup, portrait mapping, movement, zones, swaps, all piece interactions, piercing, echo mirrors, flight, cooldown recovery, friendly fire, position keys, AI tactics, and evaluation.
+- `npm test`: **39 passing tests** covering Classic rules, all ten classes, statuses, graveyard, cooldowns, AI legality/evaluation, seeded reproducibility, side alternation, exact-depth budget behavior, draw caps, summary aggregates, and real CLI file exports.
 - `npm run build`: production build succeeds for Khet and the archived Match‑3.
-- Headless Chromium smoke checks covered 80 cells/26 pieces, a human move, an AI worker response, all three class abilities through the UI, the archive, and production rendering without console errors or warnings.
-- Browser asset checks downloaded all four `.blend` files and verified their byte sizes and `BLENDER-v405` headers. All four piece-portrait mappings loaded their intended 1000×1000 renders.
-- WebAudio checks verified the separate music/effects toggles, a `running` audio context, and scheduled music/SFX nodes. Responsive checks passed at 390px and 320px without horizontal overflow; the model-download dialog remains accessible on mobile.
+- Headless Chromium checks covered all ten classes through actual UI controls, including a real loss followed by Phoenix revival, human/AI turns, model downloads, the archive, and mobile layouts without console errors.
+- Browser asset checks previously downloaded all four original `.blend` files and verified their byte sizes and `BLENDER-v405` headers.
+- Real CLI runs verified full per-game logs and TXT/JSON/CSV summaries. Speed depends on depth and game length; depth‑4 is compute-bound rather than instantaneous.
 
 ## Rules references
 
