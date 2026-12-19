@@ -3,220 +3,194 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#080b18" />
-    <meta name="description" content="Raisaliky — неоновая 3D Match-3 игра с обаятельными питомцами, комбо и спецспособностями." />
-    <title>Raisaliky — Neon Match 3D</title>
-    <link rel="icon" type="image/png" href="/bonus.png" />
-    <link rel="stylesheet" href="/styles.css" />
+    <meta name="theme-color" content="#07110f" />
+    <meta name="description" content="Khet: Jungle Protocol — лазерные шахматы Khet 2.0 с тремя классами, пробивным лучом, одноразовыми зеркалами и AI глубиной 4." />
+    <title>Khet — Jungle Protocol</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307110f'/%3E%3Cpath d='M12 32h40M32 12v40' stroke='%23b7f36b' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='7' fill='%23b7f36b'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <div class="ambient" aria-hidden="true">
-      <div class="ambient__orb ambient__orb--one"></div>
-      <div class="ambient__orb ambient__orb--two"></div>
-      <div class="ambient__grid"></div>
-      <div class="ambient__noise"></div>
+    <div class="jungle-ambient" aria-hidden="true">
+      <div class="jungle-ambient__glow jungle-ambient__glow--one"></div>
+      <div class="jungle-ambient__glow jungle-ambient__glow--two"></div>
+      <div class="jungle-ambient__grid"></div>
+      <div class="jungle-ambient__vignette"></div>
     </div>
 
     <div id="app" class="app-shell">
       <header class="topbar">
-        <div class="brand" aria-label="Raisaliky Neon Match">
-          <div class="brand__mark" aria-hidden="true">
-            <span></span><span></span><span></span><span></span><i></i>
-          </div>
-          <div class="brand__copy">
-            <strong>RAISALIKY</strong>
-            <span>NEON MATCH <b>/</b> 3D</span>
-          </div>
-        </div>
-
-        <div class="system-status" aria-label="Статус системы">
-          <span class="status-light"></span>
-          <span>СИСТЕМА В СЕТИ</span>
-          <i></i>
-          <span class="system-status__muted">SECTOR <b id="sectorLabel">01</b></span>
-        </div>
-
-        <nav class="top-actions" aria-label="Настройки игры">
-          <button id="soundToggle" class="icon-button" type="button" aria-label="Выключить звук" title="Звук (M)">
-            <svg class="sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6.5 9H3v6h3.5l4.5 4V5Zm4.2 3.2a5 5 0 0 1 0 7.6M17.8 5.6a9 9 0 0 1 0 12.8"/></svg>
-            <svg class="sound-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6.5 9H3v6h3.5l4.5 4V5Zm5 4 5 5m0-5-5 5"/></svg>
+        <a class="brand" href="/" aria-label="Khet Jungle Protocol — главная">
+          <span class="brand__sigil" aria-hidden="true"><i></i><b></b><em></em></span>
+          <span class="brand__copy"><strong>KHET</strong><small>JUNGLE PROTOCOL <b>//</b> 2.0</small></span>
+        </a>
+        <div class="topbar__center"><span class="live-dot"></span> ТАКТИЧЕСКИЙ ПРОТОКОЛ АКТИВЕН <i></i><span>CLASSIC SETUP</span></div>
+        <nav class="top-actions" aria-label="Настройки и разделы">
+          <button id="musicToggle" class="icon-button icon-button--labeled" type="button" aria-label="Выключить музыку" title="Генеративная музыка">
+            <span aria-hidden="true">♫</span><small>МУЗЫКА</small>
           </button>
-          <button id="helpButton" class="icon-button" type="button" aria-label="Как играть" title="Как играть">?</button>
+          <button id="soundToggle" class="icon-button icon-button--labeled" type="button" aria-label="Выключить эффекты" title="Звуковые эффекты">
+            <span aria-hidden="true">◖</span><small>ЭФФЕКТЫ</small>
+          </button>
+          <button id="modelsButton" class="text-button" type="button" aria-label="Модели и скачивание Blender" title="Модели и скачивание Blender">МОДЕЛИ <b>↓</b></button>
+          <button id="helpButton" class="icon-button" type="button" aria-label="Правила игры" title="Правила">?</button>
         </nav>
       </header>
 
-      <main class="game-layout">
-        <aside class="panel panel--left glass" aria-label="Игровая статистика">
-          <section class="mission-block">
-            <div class="eyebrow"><span>01</span> ТЕКУЩАЯ МИССИЯ</div>
-            <div class="mission-title">
-              <div class="mission-title__icon" aria-hidden="true">✦</div>
-              <div>
-                <h2 id="levelName">Неоновый приют</h2>
-                <p>Собери команду мечты</p>
-              </div>
-            </div>
-          </section>
+      <main class="khet-shell">
+        <section class="match-header" aria-label="Игроки и текущий ход">
+          <article id="redPanel" class="player-card player-card--red">
+            <div class="player-card__avatar player-card__avatar--red"><img id="redAvatar" alt="" /></div>
+            <div class="player-card__info"><span class="eyebrow">КРАСНЫЙ ПРОТОКОЛ</span><h2 id="redName">Медоед</h2><p id="redClass">Одноразовое зеркало</p></div>
+            <div class="player-card__meta"><span>ФИГУРЫ <b id="redPieces">13</b></span><span id="redCooldown" class="cooldown-pill">ГОТОВО</span></div>
+            <div id="redStatus" class="player-card__status">ОЖИДАНИЕ</div>
+          </article>
 
-          <section class="score-block" aria-label="Очки">
-            <div class="score-block__label"><span>ОЧКИ</span><span id="scoreDelta" class="score-delta"></span></div>
-            <strong id="score" class="score-value">0</strong>
-            <div class="score-block__best">ЛИЧНЫЙ РЕКОРД <b id="bestScore">0</b></div>
-          </section>
-
-          <section class="stats-grid" aria-label="Ходы и комбо">
-            <div class="stat-card">
-              <span class="stat-card__icon stat-card__icon--cyan" aria-hidden="true">↻</span>
-              <div><span>ХОДЫ</span><strong id="moves">24</strong></div>
-            </div>
-            <div class="stat-card">
-              <span class="stat-card__icon stat-card__icon--violet" aria-hidden="true">×</span>
-              <div><span>КОМБО</span><strong id="combo">×1</strong></div>
-            </div>
-          </section>
-
-          <section class="goal-block">
-            <div class="goal-block__row"><span>ЦЕЛЬ СЕКТОРА</span><b id="goalText">0 / 1200</b></div>
-            <div class="progress-track" role="progressbar" aria-label="Прогресс миссии" aria-valuemin="0" aria-valuemax="1200" aria-valuenow="0" id="progressTrack">
-              <div id="progressBar" class="progress-bar"></div>
-            </div>
-            <p id="goalHint">Набери 1200 очков за 24 хода</p>
-          </section>
-
-          <div class="panel-divider"></div>
-
-          <section class="powers-block">
-            <div class="eyebrow">СПЕЦСПОСОБНОСТИ</div>
-            <button id="starPower" class="power-button" type="button" aria-pressed="false">
-              <span class="power-button__icon power-button__icon--star" aria-hidden="true">★</span>
-              <span class="power-button__copy"><b>Звёздный удар</b><small>Удали все плитки одного типа</small></span>
-              <span id="starCount" class="power-button__count">0</span>
-            </button>
-            <button id="hintButton" class="menu-button" type="button">
-              <span class="menu-button__icon" aria-hidden="true">⌖</span>
-              <span>Подсказка</span>
-              <kbd>H</kbd>
-            </button>
-            <button id="shuffleButton" class="menu-button" type="button">
-              <span class="menu-button__icon" aria-hidden="true">⤨</span>
-              <span>Перемешать</span>
-              <small>−1 ход</small>
-            </button>
-          </section>
-
-          <div class="panel-spacer"></div>
-          <div class="sync-note"><span class="status-light"></span><span>3D ДВИЖОК АКТИВЕН</span><b>LIVE</b></div>
-        </aside>
-
-        <section class="board-section" aria-label="Игровое поле">
-          <div class="board-heading">
-            <div>
-              <div class="eyebrow">ТАКТИЧЕСКОЕ ПОЛЕ <span class="eyebrow__line"></span></div>
-              <h1>Собери <em>команду</em></h1>
-            </div>
-            <div id="boardStatus" class="board-status"><span></span><b id="statusText">ВЫБЕРИ ПЛИТКУ</b></div>
+          <div class="turn-core">
+            <div id="turnBadge" class="turn-badge"><span></span> ХОД СЕРЕБРА</div>
+            <h1 id="turnTitle">Выбери фигуру</h1>
+            <p id="turnSubtitle">Один ход · один выстрел · никакой предпросмотр луча</p>
+            <div class="turn-core__meta"><span>PLY <b id="plyCount">00</b></span><i></i><span>DEPTH <b>4</b></span><i></i><span id="aiStatus">ЛОКАЛЬНЫЙ РЕЖИМ</span></div>
           </div>
 
-          <div id="boardShell" class="board-shell glass">
-            <div class="board-shell__glow" aria-hidden="true"></div>
-            <span class="corner corner--tl" aria-hidden="true"></span>
-            <span class="corner corner--tr" aria-hidden="true"></span>
-            <span class="corner corner--bl" aria-hidden="true"></span>
-            <span class="corner corner--br" aria-hidden="true"></span>
-            <div class="board-ruler board-ruler--top" aria-hidden="true"><span>01</span><span>02</span><span>03</span><span>04</span><span>05</span><span>06</span><span>07</span><span>08</span></div>
-            <div id="board" class="board-canvas" role="application" aria-label="3D поле Match-3. Нажимай соседние плитки или перетаскивай их. Стрелки выбирают плитку, Enter обменивает." tabindex="0"></div>
-            <div id="loading" class="loading-screen">
-              <div class="loader-paw" aria-hidden="true">✦</div>
-              <strong>ЗАГРУЖАЕМ СЕКТОР</strong>
-              <span>Инициализация 3D-движка...</span>
-              <div class="loading-track"><i></i></div>
-            </div>
-            <div id="boardToast" class="board-toast" role="status" aria-live="polite"></div>
-            <div class="board-shell__footer">
-              <span><i class="mouse-icon" aria-hidden="true"></i> Перетащи или выбери две соседние</span>
-              <span class="webgl-label"><i></i> WEBGL / THREE.JS</span>
-            </div>
-          </div>
-
-          <div class="legend" id="legend" aria-label="Типы питомцев"></div>
+          <article id="silverPanel" class="player-card player-card--silver is-active">
+            <div class="player-card__avatar player-card__avatar--silver"><img id="silverAvatar" alt="" /></div>
+            <div class="player-card__info"><span class="eyebrow">СЕРЕБРЯНЫЙ ПРОТОКОЛ</span><h2 id="silverName">Богомол</h2><p id="silverClass">Пробивной лазер</p></div>
+            <div class="player-card__meta"><span>ФИГУРЫ <b id="silverPieces">13</b></span><span id="silverCooldown" class="cooldown-pill">ГОТОВО</span></div>
+            <div id="silverStatus" class="player-card__status">ТВОЙ ХОД</div>
+          </article>
         </section>
 
-        <aside class="panel panel--right glass" aria-label="Бонусы и управление">
-          <section class="multiplier-block">
-            <div class="eyebrow">СИНЕРГИЯ</div>
-            <div id="comboOrb" class="combo-orb">
-              <div class="combo-orb__ring" aria-hidden="true"></div>
-              <div class="combo-orb__core"><strong id="comboOrbValue">×1</strong><span>МНОЖИТЕЛЬ</span></div>
+        <div class="game-grid">
+          <aside class="side-column side-column--left">
+            <section class="panel mission-panel">
+              <div class="panel-heading"><span class="eyebrow">01 / ЗАДАЧА</span><b>♔</b></div>
+              <h3>Освети чужого фараона</h3>
+              <p>Направляй луч зеркалами. Свой фараон тоже уязвим — дружественный огонь проигрывает партию.</p>
+              <div class="objective-row"><span class="objective-icon">⌁</span><div><b>КЛАССИЧЕСКАЯ РАССТАНОВКА</b><small>10 × 8 · серебро начинает</small></div></div>
+            </section>
+
+            <section class="panel log-panel">
+              <div class="panel-heading"><span class="eyebrow">02 / ЖУРНАЛ</span><span class="tiny-label">LIVE</span></div>
+              <div id="logList" class="log-list" aria-live="polite"></div>
+              <div id="logEmpty" class="empty-log"><span>⌁</span><p>Здесь появятся ходы<br />и трассировка выстрелов.</p></div>
+            </section>
+
+            <section class="panel legend-panel">
+              <div class="panel-heading"><span class="eyebrow">ЛЕГЕНДА ПОЛЯ</span></div>
+              <div class="zone-legend"><span><i class="zone-swatch zone-swatch--silver">✦</i> только серебро</span><span><i class="zone-swatch zone-swatch--red">◈</i> только красные</span></div>
+              <div class="piece-legend"><span><b>◩</b> пирамида</span><span><b>∞</b> скарабей</span><span><b>⬟</b> Анубис</span><span><b>➤</b> сфинкс</span></div>
+            </section>
+          </aside>
+
+          <section class="board-column" aria-label="Игровое поле Khet">
+            <div class="board-heading"><div><span class="eyebrow">ТАКТИЧЕСКОЕ ПОЛЕ / A—J · 1—8</span><h2>Зеркальный контур</h2></div><div class="board-heading__right"><span class="live-dot"></span><span id="boardModeLabel">ИИ · ГЛУБИНА 4</span></div></div>
+            <div id="boardWrap" class="board-wrap">
+              <div class="board-corner board-corner--tl"></div><div class="board-corner board-corner--tr"></div><div class="board-corner board-corner--bl"></div><div class="board-corner board-corner--br"></div>
+              <div id="board" class="khet-board" role="grid" aria-label="Поле 10 на 8. Выбери свою фигуру, затем клетку или поворот." tabindex="0"></div>
+              <svg id="laserLayer" class="laser-layer" viewBox="0 0 10 8" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <div id="boardToast" class="board-toast" role="status" aria-live="polite"></div>
             </div>
-            <h3 id="comboTitle">Вход в синергию</h3>
-            <p id="comboMessage">Каскады увеличивают множитель очков. Строй цепочки!</p>
-            <div class="combo-pips" id="comboPips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="board-footer"><span><i class="mouse-symbol"></i> Click / tap: выбрать · соседняя клетка: ход</span><span class="board-footer__right"><i class="live-dot"></i> LASER PHYSICS ONLINE</span></div>
+
+            <div class="action-dock panel">
+              <div class="selection-summary"><span id="selectionIcon" class="selection-icon">⌖</span><div><span class="eyebrow">ВЫБРАННЫЙ ОБЪЕКТ</span><h3 id="selectionName">Фигура не выбрана</h3><p id="selectionDescription">Нажми на свою фигуру, чтобы увидеть доступные действия.</p></div></div>
+              <div class="selection-actions"><span id="selectionDir" class="direction-readout">—</span><button id="rotateLeft" class="square-button" type="button" disabled title="Повернуть против часовой">↺</button><button id="rotateRight" class="square-button" type="button" disabled title="Повернуть по часовой">↻</button><button id="cancelSelection" class="text-button" type="button" disabled>СБРОС</button></div>
+              <p id="actionHint" class="action-hint">Ход выполняется сразу, после него автоматически стреляет твой сфинкс.</p>
+            </div>
           </section>
 
-          <div class="panel-divider"></div>
+          <aside class="side-column side-column--right">
+            <section class="panel ability-panel">
+              <div class="panel-heading"><span class="eyebrow">03 / КЛАССОВАЯ СПОСОБНОСТЬ</span><span id="abilityClassMark" class="class-mark">M</span></div>
+              <div class="ability-title"><span id="abilityIcon" class="ability-icon">⚡</span><div><h3 id="abilityName">Пробивной лазер</h3><p id="abilityOwner">Богомол · серебро</p></div></div>
+              <p id="abilityDescription" class="ability-description"></p>
+              <div class="cooldown-track"><div id="cooldownBar" class="cooldown-bar"></div></div>
+              <div class="ability-meta"><span id="abilityCooldown">ГОТОВО К ПРИМЕНЕНИЮ</span><b id="abilityCooldownNumber">0 / 5</b></div>
+              <button id="abilityButton" class="primary-button ability-button" type="button"><span>Вооружить лазер</span><b>⚡</b></button>
+              <p id="abilityModeHint" class="ability-mode-hint">Активация бесплатная: затем сделай обычный ход или поворот.</p>
+              <div id="deployDirections" class="deploy-directions hidden"><span>Углы зеркала</span><button id="deployN" type="button" class="is-selected">↗ N</button><button id="deployE" type="button">↘ E</button><button id="deployCancel" type="button">Отмена</button></div>
+            </section>
 
-          <section class="controls-block">
-            <div class="eyebrow">УПРАВЛЕНИЕ</div>
-            <button id="rewind" class="menu-button menu-button--rewind" type="button" disabled>
-              <span class="menu-button__icon" aria-hidden="true">↶</span>
-              <span>Rewind</span>
-              <small id="rewindState">недоступен</small>
-            </button>
-            <button id="newGame" class="primary-button" type="button"><span>Новая игра</span><b>↗</b></button>
-          </section>
+            <section class="panel bot-panel">
+              <div class="panel-heading"><span class="eyebrow">04 / AI ENGINE</span><span class="tiny-label">αβ</span></div>
+              <div class="bot-orbit"><div class="bot-orbit__ring"></div><div class="bot-orbit__core">4</div><span>PLY</span></div>
+              <h3>Threat-aware minimax</h3>
+              <p>Iterative deepening · alpha–beta · transposition table · лазерные угрозы и friendly fire.</p>
+              <div id="botReadout" class="bot-readout"><span>СТАТУС</span><b>ОЖИДАНИЕ ХОДА</b></div>
+            </section>
 
-          <div class="panel-divider"></div>
-
-          <section class="field-guide">
-            <div class="eyebrow">ПОЛЕВОЙ СПРАВОЧНИК</div>
-            <div class="guide-item"><span class="guide-item__icon guide-item__icon--row">↔</span><div><b>Лазер</b><small>Матч из 4 очищает линию</small></div></div>
-            <div class="guide-item"><span class="guide-item__icon guide-item__icon--bomb">✦</span><div><b>Неоновая бомба</b><small>Матч из 5+ очищает область</small></div></div>
-            <div class="guide-item"><span class="guide-item__icon guide-item__icon--star">★</span><div><b>Звезда</b><small>Собери или используй удар</small></div></div>
-          </section>
-
-          <div class="panel-spacer"></div>
-          <div class="tip-card"><span>СОВЕТ</span><p id="tipText">Обмен без матча откатится автоматически — хода он не стоит.</p></div>
-        </aside>
+            <section class="panel quick-panel">
+              <button id="newGameButton" class="primary-button" type="button"><span>Новая партия</span><b>↗</b></button>
+              <button id="drawButton" class="secondary-button" type="button" disabled>Заявить ничью · 3 повторения</button>
+              <a class="secondary-button archive-link" href="/archive/raisaliky-match3/">Архив Raisaliky Match‑3 <b>↗</b></a>
+            </section>
+          </aside>
+        </div>
       </main>
 
-      <footer class="footer-bar">
-        <span>RAISALIKY LABS <i>©</i> 2026</span>
-        <span class="footer-bar__center">СДЕЛАНО С <b>♥</b> ДЛЯ ХОРОШИХ МАЛЬЧИКОВ</span>
-        <span>BUILD <b>2.0.3D</b></span>
-      </footer>
+      <footer class="footer-bar"><span>KHET / JUNGLE PROTOCOL <i>©</i> 2026</span><span>ORIGINAL PROCEDURAL AUDIO <b>·</b> NO EXTERNAL ASSETS</span><span>FAN IMPLEMENTATION <b>·</b> KHET 2.0 RULES</span></footer>
     </div>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <div id="helpModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
-      <div class="modal glass">
+      <div class="modal modal--wide glass">
         <button class="modal__close" data-close="helpModal" type="button" aria-label="Закрыть">×</button>
-        <div class="eyebrow">РУКОВОДСТВО ОПЕРАТОРА</div>
-        <h2 id="helpTitle">Как собрать команду</h2>
-        <p class="modal__lead">Меняй местами соседних питомцев и собирай линии из трёх и более одинаковых лиц.</p>
+        <span class="eyebrow">ПОЛЕВОЕ РУКОВОДСТВО / KHET 2.0</span>
+        <h2 id="helpTitle">Как работают лазерные шахматы</h2>
+        <p class="modal__lead">Цель — лучом поразить фараона соперника. Серебро ходит первым. После каждого действия выстрел обязательен и выполняется автоматически.</p>
         <div class="help-grid">
-          <div><span>01</span><b>Выбери и обменяй</b><p>Нажми две соседние плитки или перетащи одну из них. Можно использовать стрелки и Enter.</p></div>
-          <div><span>02</span><b>Строй каскады</b><p>Новые совпадения после падения дают множитель. Каждый следующий каскад ценнее.</p></div>
-          <div><span>03</span><b>Создавай спецплитки</b><p>Линия из 4 оставляет лазер, из 5+ — бомбу. Обмени спецплитку, чтобы активировать её.</p></div>
-          <div><span>04</span><b>Используй звёзды</b><p>Матчи из 4+ дают звёзды. Активируй «Звёздный удар» и выбери тип для массового удаления.</p></div>
+          <div><span>01</span><b>Одно действие</b><p>Перемести любую свою фигуру на соседнюю клетку в любом из 8 направлений <i>или</i> поверни её на 90°. Совмещать действие и поворот нельзя.</p></div>
+          <div><span>02</span><b>Зеркала решают</b><p>Пирамида отражает с двух сторон и уязвима с двух других. Скарабей отражает всегда и не уничтожается. Анубис неуязвим только спереди.</p></div>
+          <div><span>03</span><b>Скарабей меняет</b><p>Скарабей может обменяться местами с соседней пирамидой или Анубисом любого цвета. Фараон, другой скарабей и эхо-зеркало не подходят.</p></div>
+          <div><span>04</span><b>Сфинкс стреляет</b><p>Сфинкс неподвижен. Вместо хода его можно повернуть так, чтобы лазер смотрел вдоль ряда или колонки внутрь поля. Попадание в сфинкса безопасно.</p></div>
         </div>
-        <div class="keyboard-list"><span><kbd>H</kbd> подсказка</span><span><kbd>R</kbd> rewind</span><span><kbd>M</kbd> звук</span><span><kbd>Esc</kbd> отмена</span></div>
-        <button class="primary-button modal__action" data-close="helpModal" type="button">Понятно, в игру <b>↗</b></button>
+        <div class="rules-note"><b>Запретные клетки:</b> красные не могут вступать на серебряные анкх-клетки, серебро — на красные глаза Хора. Учитываются обе стороны при обмене скарабея.</div>
+        <h3 class="modal__subtitle">Три класса этого протокола</h3>
+        <div class="class-help-grid"><div><b>⚡ Богомол · 5 ходов</b><p>Бесплатно вооружи следующий выстрел. Пробивной луч уничтожает фигуры и продолжает путь; щит Анубиса спереди, сфинкс и фараон останавливают его.</p></div><div><b>◇ Медоед · 7 ходов</b><p>Вместо обычного действия поставь эхо-зеркало на свободную разрешённую клетку. Оно отражает один луч и само исчезает.</p></div><div><b>⇢ Бабочка · 6 ходов</b><p>Вместо обычного действия перелети ровно на две клетки по прямой или диагонали. Промежуточная клетка может быть занята, конечная — нет.</p></div></div>
+        <p class="rules-note">Кулдаун измеряется в <b>собственных ходах</b> игрока. Все способности доступны с первого хода; после применения отсчёт начинается со следующего собственного хода. Ничью можно заявить при троекратном повторении полной позиции.</p>
+        <button class="primary-button modal__action" data-close="helpModal" type="button">Понятно, к полю <b>↗</b></button>
+      </div>
+    </div>
+
+    <div id="modelsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modelsTitle">
+      <div class="modal modal--wide glass">
+        <button class="modal__close" data-close="modelsModal" type="button" aria-label="Закрыть">×</button>
+        <span class="eyebrow">BLENDER ASSET VAULT / 4 ХЕРОЯ</span>
+        <h2 id="modelsTitle">Модели, рендеры и анимации</h2>
+        <p class="modal__lead">Все исходные сцены остаются в проекте. В браузере используются их реальные PNG-рендеры; риги и четыре clip’а открываются в Blender.</p>
+        <div id="modelGrid" class="model-grid"></div>
+        <div class="model-footer"><span>В каждой сцене: <b>CTRL | Animation clip</b> → свойство <b>clip</b> = 0…3, frames 1–120.</span><a id="generatorLink" class="text-button" href="#" download>Скачать генератор Python ↓</a></div>
+      </div>
+    </div>
+
+    <div id="setupModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
+      <div class="modal modal--wide glass">
+        <button class="modal__close" data-close="setupModal" type="button" aria-label="Закрыть">×</button>
+        <span class="eyebrow">НОВАЯ ПАРТИЯ / ВЫБОР ПРОТОКОЛА</span>
+        <h2 id="setupTitle">Настрой свою Khet</h2>
+        <p class="modal__lead">Классика Khet 2.0 остаётся неизменной. Классы добавляют одну способность каждой стороне.</p>
+        <div class="setup-controls"><label>Режим<select id="modeSelect"><option value="ai">Против AI бота</option><option value="local">Два игрока на устройстве</option></select></label><label id="humanSideRow">Твоя сторона<select id="humanSide"><option value="silver">Серебро (первый ход)</option><option value="red">Красные</option></select></label></div>
+        <div class="setup-players">
+          <div class="setup-player setup-player--silver"><div class="setup-preview"><img id="setupSilverPreview" alt="Предпросмотр класса серебра" /></div><label>Класс серебра<select id="setupSilverClass"><option value="mantis">Богомол · пробивной лазер</option><option value="badger">Медоед · одноразовое зеркало</option><option value="butterfly">Бабочка · полёт на две клетки</option></select></label><p id="setupSilverName"></p></div>
+          <div class="setup-versus">VS</div>
+          <div class="setup-player setup-player--red"><div class="setup-preview"><img id="setupRedPreview" alt="Предпросмотр класса красных" /></div><label>Класс красных<select id="setupRedClass"><option value="mantis">Богомол · пробивной лазер</option><option value="badger" selected>Медоед · одноразовое зеркало</option><option value="butterfly">Бабочка · полёт на две клетки</option></select></label><p id="setupRedName"></p></div>
+        </div>
+        <div class="setup-note"><span>♔</span><p>Фараон — богомол, Анубис — черепаха, пирамида — бабочка, скарабей — медоед. Все четыре модели доступны в разделе «Модели».</p></div>
+        <button id="startGame" class="primary-button modal__action" type="button">Начать партию <b>↗</b></button>
       </div>
     </div>
 
     <div id="resultModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
       <div class="modal modal--result glass">
-        <div id="resultIcon" class="result-icon" aria-hidden="true">✦</div>
-        <div id="resultEyebrow" class="eyebrow">СЕКТОР ПРОЙДЕН</div>
-        <h2 id="resultTitle">Отличная работа!</h2>
-        <p id="resultMessage" class="modal__lead"></p>
-        <div class="result-stats"><div><span>ОЧКИ</span><b id="resultScore">0</b></div><div><span>ЛУЧШЕЕ КОМБО</span><b id="resultCombo">×1</b></div></div>
-        <button id="resultPrimary" class="primary-button modal__action" type="button">Следующий сектор <b>↗</b></button>
-        <button id="resultSecondary" class="secondary-button" type="button">Играть заново</button>
+        <button class="modal__close" data-close="resultModal" type="button" aria-label="Закрыть">×</button>
+        <div id="resultIcon" class="result-icon">✦</div><span id="resultEyebrow" class="eyebrow">ПРОТОКОЛ ЗАВЕРШЁН</span><h2 id="resultTitle">Победа</h2><p id="resultMessage" class="modal__lead"></p>
+        <div class="result-stats"><div><span>ХОДОВ</span><b id="resultPlies">0</b></div><div><span>ФИГУРЫ ПОБЕДИТЕЛЯ</span><b id="resultPieces">0</b></div></div>
+        <button id="resultPrimary" class="primary-button modal__action" type="button">Новая партия <b>↗</b></button><button id="resultSecondary" class="secondary-button" type="button">Посмотреть поле</button>
       </div>
     </div>
 
-    <script type="module" src="/game.js"></script>
+    <noscript><div class="noscript">Для игры нужен JavaScript. Включи его в настройках браузера.</div></noscript>
+    <script type="module" src="/src/main.js"></script>
   </body>
 </html>
