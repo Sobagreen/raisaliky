@@ -1,6 +1,6 @@
 # Khet — Jungle Protocol
 
-Main browser game in this repository: a playable **Khet 2.0 / laser chess** implementation with the Classic 10×8 setup, **ten hero classes**, animated laser traces, local two-player mode, a threat-aware AI bot, and a **headless bot-vs-bot self-play tool**. The previous Raisaliky Match‑3 application is preserved in [`archive/raisaliky-match3/`](archive/raisaliky-match3/).
+Main browser game in this repository: a playable **Khet 2.0 / laser chess** implementation with the Classic 10×8 setup, **ten hero classes**, animated laser traces, local two-player mode, a threat-aware AI bot, and **graphical and CLI headless bot-vs-bot tournaments**. The previous Raisaliky Match‑3 application is preserved in [`archive/raisaliky-match3/`](archive/raisaliky-match3/).
 
 ## Run
 
@@ -9,11 +9,12 @@ npm install
 npm run dev -- --port 5173
 ```
 
-Open the Vite URL. The root page is Khet; the archive is available at `/archive/raisaliky-match3/` and through the in-game link.
+Open the Vite URL. The root page is Khet; the graphical tournament is at `/tournament.html` and through the **ТУРНИР** link. The archive is available at `/archive/raisaliky-match3/` and through the in-game link.
 
 ```bash
-npm test                 # rules, classes, AI and simulation tests
-npm run build            # production build, including the archive
+npm test                 # rules, classes, AI, simulation and tournament/ZIP tests
+npm run test:tournament  # matchup generation, progress, side alternation and ZIP exports
+npm run build            # production build, including the tournament and archive
 npm run preview -- --port 4173
 npm run simulate -- --help
 ```
@@ -71,6 +72,24 @@ The seven newest classes deliberately reuse **colour-coded test previews** of th
 - Evaluation includes material, mobility, Pharaoh safety, normal and piercing laser traces for both sides, developing beam proximity threats, friendly-fire penalties, stun, shields, and Phoenix graveyard potential.
 - Immediate wins are prioritized and immediate self-losses are removed when a safe alternative exists. A Crocodile shield is evaluated as protection, not as a Pharaoh win.
 - The worker has a 3.5-second iterative budget; a completed shallower iteration is used if the budget expires.
+
+## Graphical bot-vs-bot tournament
+
+After starting the app once with the commands above, open **`/tournament.html`** or click **ТУРНИР** in the game. No command line is needed to configure, run, stop, or export a tournament.
+
+| Mode | Matchups | Total games |
+|---|---:|---:|
+| Один матч | 1 chosen pairing | `games` |
+| Выбранный класс против всех | 10; the selected class is always player 1 and plays every class, including itself | `10 × games` |
+| Все классы против всех | 100 ordered pairings, including mirror matches | `100 × games` |
+
+For **Fox against all ten classes, 100 games per opponent**, choose **Выбранный класс против всех → Лиса**, set **Партий на матч = 100**, and leave **Чередовать стороны** enabled. This creates 10 matches / 1,000 games; Fox remains player 1 while silver/red sides alternate. The full grid at 100 games per pairing creates 10,000 games.
+
+Depth and time can be set independently for player slots 1 and 2. Seed, random opening, root limit, move cap, and side alternation are shared. Runs use the same simulation engine and AI as the CLI in a dedicated browser worker, with live progress and cancellation; the board is not animated. Requested depth is still a maximum, so inspect **depth shortfalls** when using a finite time budget.
+
+After completion, download the aggregate **CSV, JSON, or TXT**, or the full **ZIP**. The ZIP contains one folder per matchup, every `game-XXXX.log/.json`, per-match `summary.txt/.json/.csv` and `games.csv`, plus root `summary.txt/.json` and `all-results.csv`.
+
+Runs above 500 games show a warning and require confirmation. Results and the ZIP are held in browser memory, so very large full-log runs can exhaust memory or take a long time; use the CLI for those series and keep the tournament tab open until the download is ready.
 
 ## Headless bot-vs-bot self-play
 
@@ -174,19 +193,23 @@ The **Модели** dialog offers every original `.blend`, PNG, and the shared 
 - `src/khet/engine.js` — pure rules, lasers, all class actions, statuses, graveyard, notation, and position keys.
 - `src/khet/ai.js`, `src/khet/ai.worker.js` — search and evaluation.
 - `src/khet/simulation.js` — reproducible headless games, hooks, aggregates, and summary formatting.
-- `scripts/simulate.js` — CLI parser, full log formatters, and file exports.
+- `src/khet/simulation-report.js` — shared DOM-free full-game logs and CSV/TXT formatters.
+- `tournament.html`, `src/tournament.js`, `src/tournament.css` — graphical tournament form, progress, results, and downloads.
+- `src/khet/tournament-config.js`, `src/khet/tournament.js`, `src/khet/tournament.worker.js` — matchup generation, DOM-free ZIP runner, and browser worker.
+- `scripts/simulate.js` — Node CLI parser and filesystem exports.
 - `src/khet/audio.js` — procedural music and effects.
 - `src/khet/assets.js` — bundled model/preview/download URLs and test-class color mapping.
-- `tests/` — Node test suites for rules, all classes, AI, and simulation/CLI.
+- `tests/` — Node test suites for rules, all classes, AI, simulation/CLI, matchup generation, and tournament ZIP exports.
 - `simulations/` — generated self-play logs, ignored by Git.
 - `archive/raisaliky-match3/` — previous Match‑3 source and images, still buildable.
 - `jungle_chess_output/`, `blender_jungle_chess.py` — original Blender deliverables.
 
 ## Verification
 
-- `npm test`: **39 passing tests** covering Classic rules, all ten classes, statuses, graveyard, cooldowns, AI legality/evaluation, seeded reproducibility, side alternation, exact-depth budget behavior, draw caps, summary aggregates, and real CLI file exports.
-- `npm run build`: production build succeeds for Khet and the archived Match‑3.
+- `npm test`: **44 passing tests** covering Classic rules, all ten classes, statuses, graveyard, cooldowns, AI legality/evaluation, seeded reproducibility, side alternation, exact-depth budget behavior, draw caps, summary aggregates, real CLI file exports, 10-class focus/100-pair grid generation, tournament progress, and readable ZIP logs/JSON/CSV.
+- `npm run build`: production build succeeds for Khet, the graphical tournament/worker, and the archived Match‑3.
 - Headless Chromium checks covered all ten classes through actual UI controls, including a real loss followed by Phoenix revival, human/AI turns, model downloads, the archive, and mobile layouts without console errors.
+- Production-browser tournament checks ran a real ten-match worker tournament, downloaded and unpacked its ZIP, verified cancellation and all grid counts, and found no console errors or horizontal overflow at 320 px. These were short functional runs, not the 1,000-game Fox or 10,000-game full-grid balance results.
 - Browser asset checks previously downloaded all four original `.blend` files and verified their byte sizes and `BLENDER-v405` headers.
 - Real CLI runs verified full per-game logs and TXT/JSON/CSV summaries. Speed depends on depth and game length; depth‑4 is compute-bound rather than instantaneous.
 

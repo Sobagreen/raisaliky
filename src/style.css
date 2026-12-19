@@ -382,6 +382,8 @@ select { width: 100%; padding: 10px; border: 1px solid var(--stroke-bright); bor
   .icon-button--labeled small { display: none; }
   #modelsButton { width: 31px; min-width: 31px; min-height: 34px; padding: 0; gap: 0; font-size: 0; letter-spacing: 0; }
   #modelsButton b { font-size: 14px; }
+  #tournamentButton { width: 31px; min-width: 31px; min-height: 34px; padding: 0; gap: 0; font-size: 0; letter-spacing: 0; }
+  #tournamentButton b { font-size: 14px; }
   .khet-shell { padding-top: 13px; }
   .match-header { gap: 8px; margin-bottom: 14px; }
   .player-card { grid-template-columns: 37px minmax(0, 1fr); gap: 7px; padding: 9px; }
@@ -432,6 +434,11 @@ select { width: 100%; padding: 10px; border: 1px solid var(--stroke-bright); bor
   .setup-versus { display: none; }
   .setup-preview { height: 190px; }
   .toast { right: 16px; bottom: 16px; }
+}
+
+@media (max-width: 400px) {
+  .topbar { flex-wrap: wrap; padding: 10px 0; }
+  .top-actions { width: 100%; justify-content: space-between; }
 }
 
 @media (prefers-reduced-motion: reduce) {

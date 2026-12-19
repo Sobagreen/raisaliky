@@ -11,9 +11,11 @@
     "test:engine": "node --test tests/khet-engine.test.js",
     "test:ai": "node --test tests/khet-ai.test.js",
     "test:simulation": "node --test tests/khet-simulation.test.js",
+    "test:tournament": "node --test tests/khet-tournament.test.js",
     "simulate": "node scripts/simulate.js"
   },
   "dependencies": {
+    "jszip": "^3.10.2",
     "three": "^0.187.0"
   },
   "devDependencies": {
