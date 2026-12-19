@@ -1,403 +1,222 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>raisaliky — быстрый Match-3</title>
-
-<!-- Прелоад ключевых картинок -->
-<link rel="preload" href="1.png" as="image">
-<link rel="preload" href="2.png" as="image">
-<link rel="preload" href="3.png" as="image">
-<link rel="preload" href="4.png" as="image">
-<link rel="preload" href="5.png" as="image">
-<link rel="preload" href="6.png" as="image">
-<link rel="preload" href="bonus.png" as="image">
-<link rel="preload" href="rewind.png" as="image">
-
-<style>
-  :root{
-    --bg:#0b1327;
-    --panel:#0e1424cc;
-    --stroke:#243351;
-    --text:#e5e7eb;
-    --muted:#9fb1d6;
-    --tile:72px;       /* размер клетки */
-    --gap:10px;
-  }
-  *{box-sizing:border-box}
-  html,body{height:100%}
-  body{
-    margin:0; background:linear-gradient(135deg,#0a1326,#09101f 55%, #070d1a);
-    color:var(--text); font-family:Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
-    display:flex; align-items:center; justify-content:center; padding:16px;
-  }
-  .wrap{display:grid; grid-template-columns: 320px auto; gap:16px; width:100%; max-width:1100px}
-  .panel{
-    padding:16px; border:1px solid var(--stroke); border-radius:16px; background:var(--panel);
-  }
-  h1{margin:0 0 6px; font-size:22px}
-  .subtitle{margin:0 0 10px; color:var(--muted); font-size:14px; line-height:1.4}
-  .hud{display:flex; gap:8px; margin:10px 0}
-  .badge{flex:1; display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border:1px solid var(--stroke); border-radius:12px; background:#0d1732}
-  .badge b{font-size:20px}
-  .tools{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
-  .power, .btn{
-    display:inline-flex; align-items:center; gap:8px; border:1px solid var(--stroke); background:#0d1732;
-    color:var(--text); padding:8px 10px; border-radius:10px; cursor:pointer; font-weight:700
-  }
-  .power img, .btn img{width:22px; height:22px}
-  .power.active{outline:2px dashed #fbbf24}
-  .note{color:#bfd1f8; font-size:12px; margin-top:8px}
-
-  .board{display:grid; gap:var(--gap); background:rgba(255,255,255,.04); padding:var(--gap); border-radius:16px; border:1px solid var(--stroke)}
-  .cell{width:var(--tile); height:var(--tile); border-radius:12px; display:grid; place-items:center; background:linear-gradient(180deg,#0f1a32,#0b1327)}
-  .tile{
-    width:calc(var(--tile) - 8px); height:calc(var(--tile) - 8px);
-    display:grid; place-items:center; border-radius:10px; user-select:none; cursor:pointer;
-    border:4px solid transparent; transition:transform .08s ease, border-color .12s ease;
-    will-change: transform;
-  }
-  .tile.selected{outline:3px solid #60a5fa}
-  .tile img{width:80%; height:80%; object-fit:contain}
-  .toast{
-    position:fixed; top:12px; left:50%; transform:translateX(-50%); background:#0f162bde; border:1px solid var(--stroke);
-    color:#e5e7eb; padding:8px 10px; border-radius:10px; font-size:13px; opacity:0; pointer-events:none; transition:opacity .2s ease
-  }
-  .toast.show{opacity:1}
-
-  @media (max-width: 980px){
-    .wrap{grid-template-columns: 1fr}
-    :root{ --tile:64px }
-  }
-</style>
-</head>
-<body>
-
-<div class="wrap">
-  <section class="panel">
-    <h1>🐶 raisaliky — Match-3</h1>
-    <p class="subtitle">
-      Собирай 3+ подряд. Можно <b>кликнуть</b> по соседним плиткам для обмена или <b>перетянуть</b> на соседнюю.
-      Матч из 4 даёт ⭐, из 5 — ⭐⭐. Нажми ⭐ и кликни по типу плитки — все такие исчезнут.<br>
-      <i>Звезда не порождает новые звезды.</i>
-    </p>
-
-    <div class="hud">
-      <div class="badge"><span>Очки</span><b id="score">0</b></div>
-      <div class="badge"><span>Ходы</span><b id="moves">0</b></div>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#080b18" />
+    <meta name="description" content="Raisaliky — неоновая 3D Match-3 игра с обаятельными питомцами, комбо и спецспособностями." />
+    <title>Raisaliky — Neon Match 3D</title>
+    <link rel="icon" type="image/png" href="/bonus.png" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="ambient" aria-hidden="true">
+      <div class="ambient__orb ambient__orb--one"></div>
+      <div class="ambient__orb ambient__orb--two"></div>
+      <div class="ambient__grid"></div>
+      <div class="ambient__noise"></div>
     </div>
 
-    <div class="tools">
-      <button class="power" id="starPower" title="Активировать ⭐">
-        <img src="bonus.png" alt=""><span><b>⭐</b> <span id="starCount">0</span></span>
-      </button>
-      <button class="btn" id="rewind"><img src="rewind.png" alt=""> Rewind</button>
-      <button class="btn" id="newGame">Новая игра</button>
+    <div id="app" class="app-shell">
+      <header class="topbar">
+        <div class="brand" aria-label="Raisaliky Neon Match">
+          <div class="brand__mark" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><i></i>
+          </div>
+          <div class="brand__copy">
+            <strong>RAISALIKY</strong>
+            <span>NEON MATCH <b>/</b> 3D</span>
+          </div>
+        </div>
+
+        <div class="system-status" aria-label="Статус системы">
+          <span class="status-light"></span>
+          <span>СИСТЕМА В СЕТИ</span>
+          <i></i>
+          <span class="system-status__muted">SECTOR <b id="sectorLabel">01</b></span>
+        </div>
+
+        <nav class="top-actions" aria-label="Настройки игры">
+          <button id="soundToggle" class="icon-button" type="button" aria-label="Выключить звук" title="Звук (M)">
+            <svg class="sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6.5 9H3v6h3.5l4.5 4V5Zm4.2 3.2a5 5 0 0 1 0 7.6M17.8 5.6a9 9 0 0 1 0 12.8"/></svg>
+            <svg class="sound-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6.5 9H3v6h3.5l4.5 4V5Zm5 4 5 5m0-5-5 5"/></svg>
+          </button>
+          <button id="helpButton" class="icon-button" type="button" aria-label="Как играть" title="Как играть">?</button>
+        </nav>
+      </header>
+
+      <main class="game-layout">
+        <aside class="panel panel--left glass" aria-label="Игровая статистика">
+          <section class="mission-block">
+            <div class="eyebrow"><span>01</span> ТЕКУЩАЯ МИССИЯ</div>
+            <div class="mission-title">
+              <div class="mission-title__icon" aria-hidden="true">✦</div>
+              <div>
+                <h2 id="levelName">Неоновый приют</h2>
+                <p>Собери команду мечты</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="score-block" aria-label="Очки">
+            <div class="score-block__label"><span>ОЧКИ</span><span id="scoreDelta" class="score-delta"></span></div>
+            <strong id="score" class="score-value">0</strong>
+            <div class="score-block__best">ЛИЧНЫЙ РЕКОРД <b id="bestScore">0</b></div>
+          </section>
+
+          <section class="stats-grid" aria-label="Ходы и комбо">
+            <div class="stat-card">
+              <span class="stat-card__icon stat-card__icon--cyan" aria-hidden="true">↻</span>
+              <div><span>ХОДЫ</span><strong id="moves">24</strong></div>
+            </div>
+            <div class="stat-card">
+              <span class="stat-card__icon stat-card__icon--violet" aria-hidden="true">×</span>
+              <div><span>КОМБО</span><strong id="combo">×1</strong></div>
+            </div>
+          </section>
+
+          <section class="goal-block">
+            <div class="goal-block__row"><span>ЦЕЛЬ СЕКТОРА</span><b id="goalText">0 / 1200</b></div>
+            <div class="progress-track" role="progressbar" aria-label="Прогресс миссии" aria-valuemin="0" aria-valuemax="1200" aria-valuenow="0" id="progressTrack">
+              <div id="progressBar" class="progress-bar"></div>
+            </div>
+            <p id="goalHint">Набери 1200 очков за 24 хода</p>
+          </section>
+
+          <div class="panel-divider"></div>
+
+          <section class="powers-block">
+            <div class="eyebrow">СПЕЦСПОСОБНОСТИ</div>
+            <button id="starPower" class="power-button" type="button" aria-pressed="false">
+              <span class="power-button__icon power-button__icon--star" aria-hidden="true">★</span>
+              <span class="power-button__copy"><b>Звёздный удар</b><small>Удали все плитки одного типа</small></span>
+              <span id="starCount" class="power-button__count">0</span>
+            </button>
+            <button id="hintButton" class="menu-button" type="button">
+              <span class="menu-button__icon" aria-hidden="true">⌖</span>
+              <span>Подсказка</span>
+              <kbd>H</kbd>
+            </button>
+            <button id="shuffleButton" class="menu-button" type="button">
+              <span class="menu-button__icon" aria-hidden="true">⤨</span>
+              <span>Перемешать</span>
+              <small>−1 ход</small>
+            </button>
+          </section>
+
+          <div class="panel-spacer"></div>
+          <div class="sync-note"><span class="status-light"></span><span>3D ДВИЖОК АКТИВЕН</span><b>LIVE</b></div>
+        </aside>
+
+        <section class="board-section" aria-label="Игровое поле">
+          <div class="board-heading">
+            <div>
+              <div class="eyebrow">ТАКТИЧЕСКОЕ ПОЛЕ <span class="eyebrow__line"></span></div>
+              <h1>Собери <em>команду</em></h1>
+            </div>
+            <div id="boardStatus" class="board-status"><span></span><b id="statusText">ВЫБЕРИ ПЛИТКУ</b></div>
+          </div>
+
+          <div id="boardShell" class="board-shell glass">
+            <div class="board-shell__glow" aria-hidden="true"></div>
+            <span class="corner corner--tl" aria-hidden="true"></span>
+            <span class="corner corner--tr" aria-hidden="true"></span>
+            <span class="corner corner--bl" aria-hidden="true"></span>
+            <span class="corner corner--br" aria-hidden="true"></span>
+            <div class="board-ruler board-ruler--top" aria-hidden="true"><span>01</span><span>02</span><span>03</span><span>04</span><span>05</span><span>06</span><span>07</span><span>08</span></div>
+            <div id="board" class="board-canvas" role="application" aria-label="3D поле Match-3. Нажимай соседние плитки или перетаскивай их. Стрелки выбирают плитку, Enter обменивает." tabindex="0"></div>
+            <div id="loading" class="loading-screen">
+              <div class="loader-paw" aria-hidden="true">✦</div>
+              <strong>ЗАГРУЖАЕМ СЕКТОР</strong>
+              <span>Инициализация 3D-движка...</span>
+              <div class="loading-track"><i></i></div>
+            </div>
+            <div id="boardToast" class="board-toast" role="status" aria-live="polite"></div>
+            <div class="board-shell__footer">
+              <span><i class="mouse-icon" aria-hidden="true"></i> Перетащи или выбери две соседние</span>
+              <span class="webgl-label"><i></i> WEBGL / THREE.JS</span>
+            </div>
+          </div>
+
+          <div class="legend" id="legend" aria-label="Типы питомцев"></div>
+        </section>
+
+        <aside class="panel panel--right glass" aria-label="Бонусы и управление">
+          <section class="multiplier-block">
+            <div class="eyebrow">СИНЕРГИЯ</div>
+            <div id="comboOrb" class="combo-orb">
+              <div class="combo-orb__ring" aria-hidden="true"></div>
+              <div class="combo-orb__core"><strong id="comboOrbValue">×1</strong><span>МНОЖИТЕЛЬ</span></div>
+            </div>
+            <h3 id="comboTitle">Вход в синергию</h3>
+            <p id="comboMessage">Каскады увеличивают множитель очков. Строй цепочки!</p>
+            <div class="combo-pips" id="comboPips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+          </section>
+
+          <div class="panel-divider"></div>
+
+          <section class="controls-block">
+            <div class="eyebrow">УПРАВЛЕНИЕ</div>
+            <button id="rewind" class="menu-button menu-button--rewind" type="button" disabled>
+              <span class="menu-button__icon" aria-hidden="true">↶</span>
+              <span>Rewind</span>
+              <small id="rewindState">недоступен</small>
+            </button>
+            <button id="newGame" class="primary-button" type="button"><span>Новая игра</span><b>↗</b></button>
+          </section>
+
+          <div class="panel-divider"></div>
+
+          <section class="field-guide">
+            <div class="eyebrow">ПОЛЕВОЙ СПРАВОЧНИК</div>
+            <div class="guide-item"><span class="guide-item__icon guide-item__icon--row">↔</span><div><b>Лазер</b><small>Матч из 4 очищает линию</small></div></div>
+            <div class="guide-item"><span class="guide-item__icon guide-item__icon--bomb">✦</span><div><b>Неоновая бомба</b><small>Матч из 5+ очищает область</small></div></div>
+            <div class="guide-item"><span class="guide-item__icon guide-item__icon--star">★</span><div><b>Звезда</b><small>Собери или используй удар</small></div></div>
+          </section>
+
+          <div class="panel-spacer"></div>
+          <div class="tip-card"><span>СОВЕТ</span><p id="tipText">Обмен без матча откатится автоматически — хода он не стоит.</p></div>
+        </aside>
+      </main>
+
+      <footer class="footer-bar">
+        <span>RAISALIKY LABS <i>©</i> 2026</span>
+        <span class="footer-bar__center">СДЕЛАНО С <b>♥</b> ДЛЯ ХОРОШИХ МАЛЬЧИКОВ</span>
+        <span>BUILD <b>2.0.3D</b></span>
+      </footer>
     </div>
 
-    <div class="note">Совет: если ход не даёт матч — он автоматически откатывается.</div>
-  </section>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <main>
-    <div id="board" class="board" aria-label="Поле"></div>
-  </main>
-</div>
+    <div id="helpModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <div class="modal glass">
+        <button class="modal__close" data-close="helpModal" type="button" aria-label="Закрыть">×</button>
+        <div class="eyebrow">РУКОВОДСТВО ОПЕРАТОРА</div>
+        <h2 id="helpTitle">Как собрать команду</h2>
+        <p class="modal__lead">Меняй местами соседних питомцев и собирай линии из трёх и более одинаковых лиц.</p>
+        <div class="help-grid">
+          <div><span>01</span><b>Выбери и обменяй</b><p>Нажми две соседние плитки или перетащи одну из них. Можно использовать стрелки и Enter.</p></div>
+          <div><span>02</span><b>Строй каскады</b><p>Новые совпадения после падения дают множитель. Каждый следующий каскад ценнее.</p></div>
+          <div><span>03</span><b>Создавай спецплитки</b><p>Линия из 4 оставляет лазер, из 5+ — бомбу. Обмени спецплитку, чтобы активировать её.</p></div>
+          <div><span>04</span><b>Используй звёзды</b><p>Матчи из 4+ дают звёзды. Активируй «Звёздный удар» и выбери тип для массового удаления.</p></div>
+        </div>
+        <div class="keyboard-list"><span><kbd>H</kbd> подсказка</span><span><kbd>R</kbd> rewind</span><span><kbd>M</kbd> звук</span><span><kbd>Esc</kbd> отмена</span></div>
+        <button class="primary-button modal__action" data-close="helpModal" type="button">Понятно, в игру <b>↗</b></button>
+      </div>
+    </div>
 
-<div id="toast" class="toast">Подсказка</div>
+    <div id="resultModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+      <div class="modal modal--result glass">
+        <div id="resultIcon" class="result-icon" aria-hidden="true">✦</div>
+        <div id="resultEyebrow" class="eyebrow">СЕКТОР ПРОЙДЕН</div>
+        <h2 id="resultTitle">Отличная работа!</h2>
+        <p id="resultMessage" class="modal__lead"></p>
+        <div class="result-stats"><div><span>ОЧКИ</span><b id="resultScore">0</b></div><div><span>ЛУЧШЕЕ КОМБО</span><b id="resultCombo">×1</b></div></div>
+        <button id="resultPrimary" class="primary-button modal__action" type="button">Следующий сектор <b>↗</b></button>
+        <button id="resultSecondary" class="secondary-button" type="button">Играть заново</button>
+      </div>
+    </div>
 
-<script>
-/* ================== Быстрый, однофайловый движок ================== */
-/* Конфиг */
-const N = 8;                       // поле N x N
-const TYPES = [1,2,3,4,5,6];       // соответствуют 1.png … 6.png
-const SCORE_PER_TILE = 10;
-const STAR_REFILL_CHANCE = 0.00;   // шанс выпадения звезды при доливке (для скорости отключил)
-const DRAG_THRESHOLD = 14;
-
-/* Состояние */
-let grid = [];                     // {type:number, star:boolean} | null
-let score=0, moves=0;
-let stars=0;
-let starArmed=false;
-let sel=null;                      // {r,c}
-let snapshotState=null;            // для rewind
-let dragging=false, dragStart=null, suppressClick=false;
-let awardStarsEnabled = true;      // флаг — когда используем ⭐, выключаем награждение звёздами
-
-/* DOM */
-const board = document.getElementById('board');
-const scoreEl = document.getElementById('score');
-const movesEl = document.getElementById('moves');
-const starCountEl = document.getElementById('starCount');
-const starBtn = document.getElementById('starPower');
-const toastEl = document.getElementById('toast');
-
-/* Утилиты */
-const rand = n => Math.floor(Math.random()*n);
-const delay = ms => new Promise(r=>setTimeout(r,ms));
-function toast(msg, ms=1100){ toastEl.textContent=msg; toastEl.classList.add('show'); setTimeout(()=>toastEl.classList.remove('show'), ms); }
-function inb(r,c){ return r>=0 && c>=0 && r<N && c<N; }
-function neighbors(a,b){ return (a.r===b.r && Math.abs(a.c-b.c)===1) || (a.c===b.c && Math.abs(a.r-b.r)===1); }
-
-/* Цвет рамки по типу */
-function borderFor(t, star=false){
-  if(star) return '#fbbf24';
-  return ({1:'#60a5fa',2:'#34d399',3:'#f59e0b',4:'#f87171',5:'#a78bfa',6:'#22d3ee'})[t] || '#cbd5e1';
-}
-
-/* Изображения: учитываем .png / .PNG / .Png */
-function candidatePaths(base){
-  return [`${base}.png`, `${base}.PNG`, `${base}.Png`];
-}
-function setImgFallback(img, base, isStar=false){
-  const paths = isStar ? ['bonus.png','bonus.PNG','bonus.Png'] : candidatePaths(base);
-  let i=0;
-  img.onerror = ()=>{ i++; if(i<paths.length) img.src=paths[i]; };
-  img.src = paths[i];
-}
-
-/* Рендер: создаём ровно один раз сетку и дальше обновляем только меняющиеся клетки */
-function buildDOM(){
-  board.style.gridTemplateColumns = `repeat(${N}, var(--tile))`;
-  board.innerHTML = '';
-  for(let r=0;r<N;r++){
-    for(let c=0;c<N;c++){
-      const cell = document.createElement('div'); cell.className='cell';
-      const tile = document.createElement('div'); tile.className='tile'; tile.dataset.r=r; tile.dataset.c=c;
-      const img = document.createElement('img'); tile.appendChild(img);
-      cell.appendChild(tile); board.appendChild(cell);
-    }
-  }
-}
-function renderCell(r,c){
-  const idx = r*N + c;
-  const tile = board.children[idx].firstChild;
-  const data = grid[r][c];
-  tile.classList.toggle('selected', !!sel && sel.r===r && sel.c===c);
-  tile.style.borderColor = data ? borderFor(data.type, data.star) : 'transparent';
-  const img = tile.firstChild;
-  if(!data){ img.removeAttribute('src'); return; }
-  if(data.star) setImgFallback(img, 'bonus', true);
-  else setImgFallback(img, String(data.type), false);
-}
-function renderHUD(){
-  scoreEl.textContent = score;
-  movesEl.textContent = moves;
-  starCountEl.textContent = stars;
-  starBtn.classList.toggle('active', starArmed);
-}
-
-/* Модель поля */
-function randomTile(){ return {type: TYPES[rand(TYPES.length)], star:false}; }
-function snapshot(){ snapshotState = JSON.stringify({grid, score, moves, stars}); }
-function restore(){ if(!snapshotState) return; const s=JSON.parse(snapshotState); grid=s.grid; score=s.score; moves=s.moves; stars=s.stars; sel=null; starArmed=false; renderAll(); }
-function renderAll(){ for(let r=0;r<N;r++) for(let c=0;c<N;c++) renderCell(r,c); renderHUD(); }
-
-function initGrid(){
-  grid = Array.from({length:N}, ()=> Array.from({length:N}, randomTile));
-  // убираем стартовые матчи
-  while(findMatches().length) shuffleBoard();
-}
-
-function shuffleBoard(){
-  const list=[]; for(let r=0;r<N;r++) for(let c=0;c<N;c++) list.push(grid[r][c]);
-  for(let i=list.length-1;i>0;i--){ const j=rand(i+1); [list[i],list[j]]=[list[j],list[i]]; }
-  let k=0; for(let r=0;r<N;r++) for(let c=0;c<N;c++){ grid[r][c]=list[k++]; }
-}
-
-/* Поиск матчей >=3 — возвращает массив групп позиций */
-function findMatches(){
-  const out=[];
-  // строки
-  for(let r=0;r<N;r++){
-    let run=1;
-    for(let c=1;c<=N;c++){
-      const prev=grid[r][c-1], cur=(c<N?grid[r][c]:null);
-      if(cur && prev && !prev.star && !cur.star && prev.type===cur.type) run++;
-      else { if(run>=3) out.push(Array.from({length:run}, (_,i)=>({r, c:c-1-i}))); run=1; }
-    }
-  }
-  // столбцы
-  for(let c=0;c<N;c++){
-    let run=1;
-    for(let r=1;r<=N;r++){
-      const prev=grid[r-1][c], cur=(r<N?grid[r][c]:null);
-      if(cur && prev && !prev.star && !cur.star && prev.type===cur.type) run++;
-      else { if(run>=3) out.push(Array.from({length:run}, (_,i)=>({r:r-1-i, c}))); run=1; }
-    }
-  }
-  return out;
-}
-
-/* Уничтожение и доливка — быстрый вариант, без тяжёлых анимаций */
-async function crush(matches, {awardStars=true}={}){
-  if(!matches.length) return false;
-
-  // награды за длину матчей (если разрешено)
-  if(awardStars){
-    for(const g of matches){
-      if(g.length===4) { stars += 1; }
-      else if(g.length>=5){ stars += 2; }
-    }
-  }
-
-  // удаляем (null) и считаем очки
-  const seen=new Set(); let removed=0;
-  for(const g of matches){
-    for(const p of g){
-      const key=p.r+','+p.c;
-      if(!seen.has(key)){ seen.add(key); if(grid[p.r][p.c]!=null){ grid[p.r][p.c]=null; removed++; } }
-    }
-  }
-  score += removed * SCORE_PER_TILE;
-
-  // падение вниз + доливка
-  for(let c=0;c<N;c++){
-    let write=N-1;
-    for(let r=N-1;r>=0;r--){
-      if(grid[r][c]!=null){ grid[write][c]=grid[r][c]; if(write!==r) grid[r][c]=null; write--; }
-    }
-    for(let r=write;r>=0;r--){
-      const spawnStar = Math.random() < STAR_REFILL_CHANCE;
-      grid[r][c] = spawnStar ? {type:TYPES[rand(TYPES.length)], star:true} : randomTile();
-    }
-  }
-
-  // ререндер только изменённых: ради простоты — всего поля (дёшево)
-  renderAll();
-
-  // цепочки (звёзды тоже могут вызывать цепочки, но без выдачи звёзд, если awardStars=false)
-  const next = findMatches();
-  if(next.length) return crush(next, {awardStars});
-  return true;
-}
-
-/* Выделение: всегда одна плитка */
-function setSelected(p){
-  const old = sel; sel = p;
-  if(old) renderCell(old.r, old.c);
-  if(p) renderCell(p.r, p.c);
-}
-
-/* Обмен двух клеток */
-async function attemptSwap(a,b){
-  if(!neighbors(a,b)) return;
-  // сбор звезды кликом/перетягиванием
-  if(grid[a.r][a.c]?.star){ stars++; grid[a.r][a.c]=randomTile(); renderCell(a.r,a.c); renderHUD(); toast('⭐ Добавлена'); return; }
-  if(grid[b.r][b.c]?.star){ stars++; grid[b.r][b.c]=randomTile(); renderCell(b.r,b.c); renderHUD(); toast('⭐ Добавлена'); return; }
-
-  snapshot();
-  // быстрый swap
-  const t = grid[a.r][a.c]; grid[a.r][a.c]=grid[b.r][b.c]; grid[b.r][b.c]=t;
-  renderCell(a.r,a.c); renderCell(b.r,b.c);
-
-  const m = findMatches();
-  if(!m.length){
-    // откат
-    const tt = grid[a.r][a.c]; grid[a.r][a.c]=grid[b.r][b.c]; grid[b.r][b.c]=tt;
-    renderCell(a.r,a.c); renderCell(b.r,b.c);
-    setSelected(null);
-    return;
-  }
-  moves++; renderHUD(); setSelected(null);
-  await crush(m, {awardStars:true});
-}
-
-/* Использование звезды на тип */
-function useStarOnType(type){
-  starArmed=false; renderHUD();
-  // убираем все плитки выбранного типа (кроме звёзд)
-  let removed=0;
-  for(let r=0;r<N;r++) for(let c=0;c<N;c++){
-    const t=grid[r][c];
-    if(t && !t.star && t.type===type){ grid[r][c]=null; removed++; }
-  }
-  if(!removed){ toast('Нет подходящих плиток'); return; }
-  score += removed * SCORE_PER_TILE * 2;
-  // при очистке звездой — не выдаём новые звезды ни за группы, ни за цепочки
-  crush(findMatches(), {awardStars:false});
-}
-
-/* === Ввод: клик, драг, тач === */
-board.addEventListener('click', (e)=>{
-  if(suppressClick){ suppressClick=false; return; }
-  const tile = e.target.closest('.tile'); if(!tile) return;
-  const r=+tile.dataset.r, c=+tile.dataset.c;
-  const t = grid[r][c];
-
-  if(starArmed){
-    if(t && !t.star) useStarOnType(t.type);
-    else toast('Выбери обычную плитку');
-    return;
-  }
-
-  if(t && t.star){
-    stars++; grid[r][c]=randomTile(); renderCell(r,c); renderHUD(); toast('⭐ Добавлена');
-    return;
-  }
-
-  if(!sel){ setSelected({r,c}); return; }
-  if(sel.r===r && sel.c===c){ setSelected(null); return; }
-  if(neighbors(sel,{r,c})) attemptSwap(sel,{r,c});
-  else setSelected({r,c});
-});
-
-/* Драг (мышь) */
-board.addEventListener('mousedown',(e)=>{
-  if(starArmed) return;
-  const tile=e.target.closest('.tile'); if(!tile) return;
-  dragging=true; suppressClick=false;
-  dragStart={r:+tile.dataset.r, c:+tile.dataset.c, x:e.clientX, y:e.clientY};
-  setSelected({r:dragStart.r, c:dragStart.c});
-});
-window.addEventListener('mousemove',(e)=>{
-  if(!dragging||!dragStart) return;
-  const dx=e.clientX-dragStart.x, dy=e.clientY-dragStart.y;
-  if(Math.abs(dx)<DRAG_THRESHOLD && Math.abs(dy)<DRAG_THRESHOLD) return;
-  const a={r:dragStart.r,c:dragStart.c};
-  let b=null;
-  if(Math.abs(dx)>Math.abs(dy)){ b={r:a.r, c:a.c+(dx>0?1:-1)}; } else { b={r:a.r+(dy>0?1:-1), c:a.c}; }
-  if(inb(b.r,b.c)){ suppressClick=true; attemptSwap(a,b); }
-  dragging=false; dragStart=null;
-});
-window.addEventListener('mouseup',()=>{ dragging=false; dragStart=null; });
-
-/* Тач */
-board.addEventListener('touchstart',(e)=>{
-  if(starArmed) return;
-  const t=e.changedTouches[0];
-  const tile=e.target.closest('.tile'); if(!tile) return;
-  dragging=true; suppressClick=false;
-  dragStart={r:+tile.dataset.r, c:+tile.dataset.c, x:t.clientX, y:t.clientY};
-  setSelected({r:dragStart.r, c:dragStart.c});
-},{passive:true});
-board.addEventListener('touchmove',(e)=>{
-  if(!dragging||!dragStart) return;
-  const t=e.changedTouches[0], dx=t.clientX-dragStart.x, dy=t.clientY-dragStart.y;
-  if(Math.abs(dx)<DRAG_THRESHOLD && Math.abs(dy)<DRAG_THRESHOLD) return;
-  const a={r:dragStart.r,c:dragStart.c};
-  let b=null;
-  if(Math.abs(dx)>Math.abs(dy)){ b={r:a.r, c:a.c+(dx>0?1:-1)}; } else { b={r:a.r+(dy>0?1:-1), c:a.c}; }
-  if(inb(b.r,b.c)){ suppressClick=true; attemptSwap(a,b); }
-  dragging=false; dragStart=null;
-},{passive:true});
-board.addEventListener('touchend',()=>{ dragging=false; dragStart=null; },{passive:true});
-
-/* Кнопки */
-document.getElementById('newGame').addEventListener('click', ()=>{ newGame(); });
-document.getElementById('rewind').addEventListener('click', ()=>{ restore(); toast('↺ Откат'); });
-starBtn.addEventListener('click', ()=>{
-  if(stars<=0){ toast('Нет звёзд'); return; }
-  stars--; starArmed=true; renderHUD(); toast('⭐ Выбери тип плитки');
-});
-
-/* Жизненный цикл */
-function newGame(){
-  score=0; moves=0; stars=0; starArmed=false; sel=null; snapshotState=null;
-  buildDOM(); initGrid(); renderAll();
-}
-newGame();
-</script>
-</body>
+    <script type="module" src="/game.js"></script>
+  </body>
 </html>
