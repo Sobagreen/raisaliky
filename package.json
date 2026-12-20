@@ -13,13 +13,16 @@
     "test:simulation": "node --test tests/khet-simulation.test.js",
     "test:tournament": "node --test tests/khet-tournament.test.js",
     "test:puzzles": "node --test tests/khet-puzzles.test.js",
-    "simulate": "node scripts/simulate.js"
+    "simulate": "node scripts/simulate.js",
+    "build:windows": "node scripts/build-windows.mjs",
+    "build:android": "bash scripts/build-android.sh"
   },
   "dependencies": {
     "jszip": "^3.10.2",
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "postject": "^1.0.0-alpha.6",
     "vite": "^8.4.4"
   }
 }

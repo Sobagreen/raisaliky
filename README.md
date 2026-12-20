@@ -258,3 +258,15 @@ The **Модели** dialog offers every `.blend`, PNG and both generators: [`bl
 - [Khet rules and starting configurations](https://www.ultraboardgames.com/khet-the-laser-game/game-rules.php)
 - [Classic setup reference used for coordinate verification](https://github.com/jhidding/haskhet/blob/master/src/Game.hs)
 - [Khet 2.0 rules overview](https://officialgamerules.org/game-rules/khet-rules/)
+
+## Portable Windows build
+
+`npm run build:windows` (Node.js 22 LTS) creates `release/Khet-Windows-x64.exe`, a single, unsigned Windows x64 executable. It embeds the game and its resources; users need neither Node.js nor an internet connection. Run the EXE and the system's default WebGL-capable browser opens the game at a local-only `127.0.0.1` address. Leave the console window open while playing; close it or press Ctrl+C to stop the local server. If the browser does not open automatically, copy the URL printed in that window. Windows SmartScreen may warn about the unsigned file. This is a browser-based Windows build, not a native standalone game window.
+
+The build script runs Vite, downloads the official Windows Node.js runtime matching the builder's Node 22 patch version from the npm registry, and injects the compressed game as a Node single-executable application. `release/` contains generated artifacts and is ignored by Git. Building and running on Linux can verify the shared server and browser assets, but Windows startup and SmartScreen behavior still require a Windows machine.
+
+## Android test APK
+
+`npm run build:android` produces `release/Khet-Android-debug.apk`. The build requires an Android SDK with platform 34 and build-tools 34.0.0, a JDK, and the standard `zip`/`unzip` tools; set `ANDROID_SDK_ROOT` and, if needed, `JAVA_HOME`. `ANDROID_BUILD_TOOLS` can select another compatible tools directory, and `ECJ_JAR` can provide the Eclipse Java compiler instead of `javac`. The command builds the web assets and packages them with a small native WebView host, which serves only bundled files over `127.0.0.1`. The app requires Android 8+ and an up-to-date Android System WebView with WebGL 2; gameplay does not need internet.
+
+This is a **test APK**, signed with a new temporary key for each build, not a Play Store release. Install it manually after allowing installation from the chosen source. A later test APK made with a different key cannot update the existing app: uninstalling the older test version first also deletes its local saved progress. Never use this temporary signing approach for production; keep a stable release key securely outside the repository. The native wrapper and APK signature can be verified on the build host, but Android device/emulator testing is still needed, particularly for WebView graphics, sound, and file downloads (including tournament exports). Downloads are not currently integrated with Android's file picker and may not work in the APK.
