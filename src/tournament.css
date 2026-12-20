@@ -2,6 +2,8 @@
 .tournament-shell { width: min(1440px, 100%); min-height: 100vh; margin: 0 auto; padding: 0 28px; display: flex; flex-direction: column; }
 .tournament-topbar { min-height: 82px; display: flex; align-items: center; justify-content: space-between; gap: 20px; border-bottom: 1px solid var(--stroke); }
 .tournament-back { flex: 0 0 auto; }
+.tournament-nav { display: flex; align-items: center; gap: 7px; }
+.tournament-nav .is-active { border-color: rgba(var(--lime-rgb), 0.42); color: var(--lime); background: rgba(var(--lime-rgb), 0.06); }
 .tournament-hero { max-width: 780px; padding: 42px 0 28px; }
 .tournament-hero h1 { margin: 9px 0 12px; font-size: clamp(32px, 4vw, 54px); line-height: 1; letter-spacing: -0.055em; }
 .tournament-hero p { max-width: 720px; margin: 0; color: var(--muted-bright); font-size: 13px; line-height: 1.65; }
@@ -67,7 +69,8 @@
 
 @media (max-width: 600px) {
   .tournament-shell { padding: 0 10px; }
-  .tournament-topbar { min-height: 67px; gap: 8px; }
+  .tournament-topbar { min-height: 67px; flex-wrap: wrap; gap: 8px; padding: 10px 0; }
+  .tournament-nav { width: 100%; justify-content: space-between; }
   .tournament-back { padding-inline: 5px; font-size: 8px; }
   .tournament-hero { padding: 28px 0 20px; }
   .tournament-hero p { font-size: 11px; }

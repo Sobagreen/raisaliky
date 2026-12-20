@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#07110f" />
+    <meta name="description" content="Khet Puzzle Lab — классические задачи без способностей: форсированный мат в три хода и комбинации на пять-шесть отражений." />
+    <title>Khet — Puzzle Lab</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307110f'/%3E%3Cpath d='M12 32h40M32 12v40' stroke='%23b7f36b' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='7' fill='%23b7f36b'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/puzzles.css" />
+  </head>
+  <body class="puzzles-page">
+    <div class="jungle-ambient" aria-hidden="true">
+      <div class="jungle-ambient__glow jungle-ambient__glow--one"></div>
+      <div class="jungle-ambient__glow jungle-ambient__glow--two"></div>
+      <div class="jungle-ambient__grid"></div>
+      <div class="jungle-ambient__vignette"></div>
+    </div>
+
+    <main class="puzzles-shell">
+      <header class="puzzles-topbar">
+        <a class="brand" href="/" aria-label="Khet Jungle Protocol — к игре">
+          <span class="brand__sigil" aria-hidden="true"><i></i><b></b><em></em></span>
+          <span class="brand__copy"><strong>KHET</strong><small>JUNGLE PROTOCOL <b>//</b> PUZZLE LAB</small></span>
+        </a>
+        <nav class="puzzles-nav" aria-label="Разделы Khet">
+          <a class="text-button" href="/">Игра</a>
+          <a class="text-button" href="/tournament.html">Турнир</a>
+          <a class="text-button is-active" href="/puzzles.html" aria-current="page">Задачи <b>◆</b></a>
+        </nav>
+      </header>
+
+      <section class="puzzles-hero">
+        <div>
+          <span class="eyebrow">CLASSIC COMPOSITIONS / БЕЗ КЛАССОВЫХ СПОСОБНОСТЕЙ</span>
+          <h1>Задачи за гранью очевидного</h1>
+          <p>Форсированный мат и длинные лазерные маршруты. Только ход, поворот и обычный обмен скарабея — никаких зверей, способностей и пробивных выстрелов.</p>
+        </div>
+        <div class="puzzles-hero__badges" aria-label="Сводка раздела">
+          <span><b>06</b> этюдов</span>
+          <span><b>03</b> мата в 3</span>
+          <span><b>05–06</b> отражений</span>
+        </div>
+      </section>
+
+      <div class="puzzles-layout">
+        <aside class="panel puzzle-library" aria-labelledby="libraryTitle">
+          <div class="panel-heading"><span class="eyebrow">БИБЛИОТЕКА</span><span class="tiny-label">06</span></div>
+          <h2 id="libraryTitle">Выберите этюд</h2>
+          <div id="puzzleFilters" class="puzzle-filters" role="group" aria-label="Фильтр задач">
+            <button type="button" class="is-active" data-filter="all" aria-pressed="true">Все</button>
+            <button type="button" data-filter="mate" aria-pressed="false">Мат в 3</button>
+            <button type="button" data-filter="reflection" aria-pressed="false">Отражения</button>
+          </div>
+          <div id="puzzleList" class="puzzle-list"></div>
+          <div class="puzzle-progress">
+            <div><span>РЕШЕНО</span><b id="puzzleProgressText">0 / 6</b></div>
+            <div class="puzzle-progress__track"><div id="puzzleProgressBar"></div></div>
+            <small>Прогресс хранится только в этом браузере.</small>
+          </div>
+        </aside>
+
+        <section class="puzzle-workspace" aria-labelledby="puzzleTitle">
+          <header class="panel puzzle-workspace__header">
+            <div class="puzzle-workspace__title"><div><span id="puzzleCategory" class="eyebrow"></span><h2 id="puzzleTitle"></h2></div><span id="puzzleDifficulty" class="puzzle-difficulty"></span></div>
+            <p id="puzzleGoal"></p>
+            <div class="puzzle-meta"><span>КЛАССИКА</span><span>БЕЗ СПОСОБНОСТЕЙ</span><span id="puzzleModeLabel">РЕЖИМ: РЕШАТЬ</span></div>
+          </header>
+
+          <div class="puzzle-board-heading"><div><span class="eyebrow">ГЕОМЕТРИЧЕСКИЙ РЕЖИМ / A—J · 1—8</span><h2>Поле композиции</h2></div><span id="puzzleTurnLabel" class="tiny-label">ХОД СЕРЕБРА</span></div>
+          <div id="puzzleBoardWrap" class="board-wrap puzzle-board-wrap">
+            <div class="board-corner board-corner--tl"></div><div class="board-corner board-corner--tr"></div>
+            <div class="board-corner board-corner--bl"></div><div class="board-corner board-corner--br"></div>
+            <div id="puzzleBoard" class="khet-board" role="grid" aria-label="Поле задачи 10 на 8. Выберите фигуру серебра, затем клетку или поворот." tabindex="0"></div>
+            <svg id="puzzleLaserLayer" class="laser-layer" viewBox="0 0 10 8" preserveAspectRatio="none" aria-hidden="true"></svg>
+          </div>
+          <div class="puzzle-board-footer"><span>Линия = отражение · двойная линия = скарабей · стрелка = направление</span><span id="puzzlePlyLabel">PLY 00</span></div>
+
+          <div class="panel puzzle-selection">
+            <div class="puzzle-selection__copy"><span id="puzzleSelectionIcon" class="puzzle-selection__icon">⌖</span><div><span class="eyebrow">ВЫБРАННЫЙ ОБЪЕКТ</span><h3 id="puzzleSelectionName">Фигура не выбрана</h3><p id="puzzleSelectionDescription">Нажмите на фигуру серебра, затем на подсвеченную клетку или кнопку поворота.</p></div></div>
+            <div class="puzzle-rotate-controls"><span id="puzzleDirection">—</span><button id="puzzleRotateLeft" class="square-button" type="button" disabled aria-label="Повернуть против часовой стрелки">↺</button><button id="puzzleRotateRight" class="square-button" type="button" disabled aria-label="Повернуть по часовой стрелке">↻</button><button id="puzzleCancelSelection" class="text-button" type="button" disabled>Сброс</button></div>
+          </div>
+
+          <div id="puzzleStatus" class="puzzle-status" role="status" aria-live="polite"><span id="puzzleStatusIcon">⌁</span><div><b id="puzzleStatusTitle">Ваш ход</b><p id="puzzleStatusText">Серебро начинает. После каждого действия сфинкс автоматически стреляет.</p></div></div>
+          <div class="puzzle-controls">
+            <button id="puzzleHintButton" class="secondary-button" type="button">Подсказка <span id="puzzleHintCount">0/3</span></button>
+            <button id="puzzleUndoButton" class="secondary-button" type="button" disabled>Отменить</button>
+            <button id="puzzleResetButton" class="secondary-button" type="button">Заново</button>
+            <button id="puzzleStepButton" class="primary-button" type="button"><span>Ход разбора</span><b>▶</b></button>
+            <button id="puzzleAutoButton" class="secondary-button" type="button">Авто разбор</button>
+          </div>
+
+          <div class="panel puzzle-laser">
+            <div class="panel-heading"><span class="eyebrow">ПОСЛЕДНИЙ ЛУЧ</span><span id="puzzleReflectionCount" class="tiny-label">0 ОТРАЖЕНИЙ</span></div>
+            <p id="puzzleLaserOutcome">Сделайте действие, чтобы увидеть трассу.</p>
+            <code id="puzzleLaserPath">—</code>
+          </div>
+        </section>
+
+        <aside class="puzzle-sidebar">
+          <section class="panel puzzle-hints" aria-labelledby="hintsTitle">
+            <div class="panel-heading"><span class="eyebrow">ПОДСКАЗКИ</span><span class="tiny-label">3 УРОВНЯ</span></div>
+            <h2 id="hintsTitle">Без готового ответа</h2>
+            <p>Сначала направление мысли, затем фигура, в конце — почти решение.</p>
+            <ol id="puzzleHintList" class="puzzle-hint-list"><li class="is-empty">Подсказки пока скрыты.</li></ol>
+            <div id="puzzleAnalysis" class="puzzle-analysis">Решатель проверяет позицию…</div>
+          </section>
+
+          <section class="panel puzzle-notation" aria-labelledby="notationTitle">
+            <div class="panel-heading"><span class="eyebrow">ЖУРНАЛ</span><button id="puzzleCopyButton" class="text-button" type="button">Копировать</button></div>
+            <h2 id="notationTitle">Нотация ходов</h2>
+            <div id="puzzleLog" class="puzzle-log"><p class="is-empty">Здесь появятся действия и результаты выстрелов.</p></div>
+            <label class="puzzle-notation__export">ТЕКСТ ДЛЯ РАЗБОРА<textarea id="puzzleNotation" readonly rows="5" aria-label="Нотация всех ходов"></textarea></label>
+          </section>
+
+          <details class="panel puzzle-help">
+            <summary>Нотация и правила режима</summary>
+            <div class="puzzle-help__body">
+              <p><b>Цель:</b> поразить фараона соперника обязательным лазером после действия. Дружественный огонь тоже проигрывает.</p>
+              <dl><div><dt>→</dt><dd>перемещение на соседнюю клетку</dd></div><div><dt>⇄</dt><dd>обычный обмен скарабея</dd></div><div><dt>↺ / ↻</dt><dd>поворот на 90° против/по часовой</dd></div><div><dt>A—J, 1—8</dt><dd>колонка и ряд клетки</dd></div></dl>
+              <p><b>Мат в 3:</b> не более трёх действий серебра; между ними решатель перебирает все легальные ответы красных. Это не просто один успешный вариант.</p>
+              <p><b>Отражения:</b> этюд на один ход проверяется по финальной трассе. Главный вариант не выдаётся за форсированный мат.</p>
+              <p>Способности, эхо-зеркала, статусы и пробивной лазер отключены. Запретные зоны и обычные правила Khet сохранены.</p>
+            </div>
+          </details>
+        </aside>
+      </div>
+
+      <details id="puzzleIdea" class="panel puzzle-idea">
+        <summary><span>Идея задачи и главный вариант</span><b>СПОЙЛЕР</b></summary>
+        <div class="puzzle-idea__body"><p id="puzzleIdeaText"></p><ol id="puzzleSteps"></ol><p id="puzzleReflectionPath" class="puzzle-reflection-path"></p></div>
+      </details>
+
+      <footer class="puzzles-footer"><span>KHET / PUZZLE LAB</span><span>ГЕОМЕТРИЯ ВМЕСТО МОДЕЛЕЙ · ПРОВЕРКА ЧЕРЕЗ ТОТ ЖЕ ENGINE</span></footer>
+    </main>
+    <noscript><div class="noscript">Для интерактивных задач нужен JavaScript.</div></noscript>
+    <script type="module" src="/src/puzzles.js"></script>
+  </body>
+</html>

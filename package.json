@@ -12,6 +12,7 @@
     "test:ai": "node --test tests/khet-ai.test.js",
     "test:simulation": "node --test tests/khet-simulation.test.js",
     "test:tournament": "node --test tests/khet-tournament.test.js",
+    "test:puzzles": "node --test tests/khet-puzzles.test.js",
     "simulate": "node scripts/simulate.js"
   },
   "dependencies": {

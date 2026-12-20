@@ -1,6 +1,6 @@
 # Khet — Jungle Protocol
 
-Main browser game in this repository: a playable **Khet 2.0 / laser chess** implementation with the Classic 10×8 setup, **ten hero classes**, animated laser traces, local two-player mode, a threat-aware AI bot, and **graphical and CLI headless bot-vs-bot tournaments**. The previous Raisaliky Match‑3 application is preserved in [`archive/raisaliky-match3/`](archive/raisaliky-match3/).
+Main browser game in this repository: a playable **Khet 2.0 / laser chess** implementation with the Classic 10×8 setup, **ten hero classes**, animated laser traces, local two-player mode, a threat-aware AI bot, **graphical and CLI headless bot-vs-bot tournaments**, and a standalone **classic puzzle lab**. The previous Raisaliky Match‑3 application is preserved in [`archive/raisaliky-match3/`](archive/raisaliky-match3/).
 
 ## Run
 
@@ -9,12 +9,13 @@ npm install
 npm run dev -- --port 5173
 ```
 
-Open the Vite URL. The root page is Khet; the graphical tournament is at `/tournament.html` and through the **ТУРНИР** link. The archive is available at `/archive/raisaliky-match3/` and through the in-game link.
+Open the Vite URL. The root page is Khet; the graphical tournament is at `/tournament.html` and the puzzle lab is at `/puzzles.html`; both are linked from the main menu. The archive is available at `/archive/raisaliky-match3/` and through the in-game link.
 
 ```bash
-npm test                 # rules, classes, AI, simulation and tournament/ZIP tests
+npm test                 # rules, classes, AI, puzzles, simulation and tournament/ZIP tests
 npm run test:tournament  # matchup generation, progress, side alternation and ZIP exports
-npm run build            # production build, including the tournament and archive
+npm run test:puzzles     # authored lines, exact reflections and independent forced-mate replay
+npm run build            # production build, including puzzles, tournament, workers and archive
 npm run preview -- --port 4173
 npm run simulate -- --help
 ```
@@ -32,6 +33,17 @@ The Vite development and preview servers bind to `0.0.0.0` and allow Arena `.e2b
 - A cyclic laser is stopped by a safety loop detector rather than hanging the browser.
 
 This is a fan implementation, not an official ThinkFun/Innovention product. Online multiplayer and the Eye of Horus/Tower of Kadesh expansions are not included.
+
+## Classic puzzle lab
+
+Open **`/puzzles.html`** or choose **ЗАДАЧИ** in the main menu. The six authored compositions use only classic moves, 90° rotations, ordinary Scarab swaps and the mandatory laser. Class abilities, piercing shots, cooldowns, temporary mirrors and status effects are excluded; intrinsic rules such as frontal Anubis immunity still apply.
+
+- **Three forced mates:** “mate in 3” means at most **three Silver actions**, with every legal Red defense considered between them—at most **five plies**, not three total turns. The AND/OR worker proves the result; a separate engine-only test replay independently checks that mate in two is impossible and that every defense on the winning root loses.
+- **Three reflection studies:** one-action laser combinations with exactly **5, 6, and 6 reflections**. These are labelled as reflection challenges, not forced mates. Each has one winning first action, verified against the complete legal root list.
+- Three staged hints per puzzle, legal-target highlighting, undo/reset, automatic defender replies, step-through and pausable author-line playback, move/laser notation, copyable text, and local browser progress. Playback does **not** mark a puzzle as solved.
+- Pieces are abstract CSS geometry only: owner color, a simple hatch texture, type letter, mirror line (double line for Scarab), and a direction/shield marker. The puzzle page imports no animal models, portraits, PNGs, Blender files, or `assets.js`.
+
+The compositions live in `src/khet/puzzles.js`; the classic adapter and AND/OR search are in `src/khet/puzzle-engine.js`, with browser analysis in `src/khet/puzzle.worker.js`. A node-limit interruption is reported as **unknown**, never as a proven win or loss.
 
 ## Hero classes
 
@@ -195,19 +207,23 @@ The **Модели** dialog offers every original `.blend`, PNG, and the shared 
 - `src/khet/simulation.js` — reproducible headless games, hooks, aggregates, and summary formatting.
 - `src/khet/simulation-report.js` — shared DOM-free full-game logs and CSV/TXT formatters.
 - `tournament.html`, `src/tournament.js`, `src/tournament.css` — graphical tournament form, progress, results, and downloads.
+- `puzzles.html`, `src/puzzles.js`, `src/puzzles.css` — standalone geometric puzzle UI, hints, notation, playback, and progress.
+- `src/khet/puzzles.js`, `src/khet/puzzle-engine.js`, `src/khet/puzzle.worker.js` — authored classic compositions, rules adapter/forced-win search, and browser analysis worker.
 - `src/khet/tournament-config.js`, `src/khet/tournament.js`, `src/khet/tournament.worker.js` — matchup generation, DOM-free ZIP runner, and browser worker.
 - `scripts/simulate.js` — Node CLI parser and filesystem exports.
 - `src/khet/audio.js` — procedural music and effects.
 - `src/khet/assets.js` — bundled model/preview/download URLs and test-class color mapping.
-- `tests/` — Node test suites for rules, all classes, AI, simulation/CLI, matchup generation, and tournament ZIP exports.
+- `tests/` — Node test suites for rules, all classes, AI, independent puzzle/defense replay, simulation/CLI, matchup generation, and tournament ZIP exports.
 - `simulations/` — generated self-play logs, ignored by Git.
 - `archive/raisaliky-match3/` — previous Match‑3 source and images, still buildable.
 - `jungle_chess_output/`, `blender_jungle_chess.py` — original Blender deliverables.
 
 ## Verification
 
-- `npm test`: **44 passing tests** covering Classic rules, all ten classes, statuses, graveyard, cooldowns, AI legality/evaluation, seeded reproducibility, side alternation, exact-depth budget behavior, draw caps, summary aggregates, real CLI file exports, 10-class focus/100-pair grid generation, tournament progress, and readable ZIP logs/JSON/CSV.
-- `npm run build`: production build succeeds for Khet, the graphical tournament/worker, and the archived Match‑3.
+- `npm test`: **53 passing tests** covering Classic rules, all ten classes, statuses, graveyard, cooldowns, AI legality/evaluation, seeded reproducibility, side alternation, exact-depth budget behavior, draw caps, summary aggregates, real CLI file exports, 10-class focus/100-pair grid generation, tournament progress, and readable ZIP logs/JSON/CSV. Nine puzzle tests cover legal authored lines, exact reflection paths, frontal Anubis immunity, unique roots, per-ply hint claims, solver interruption, and an independent engine-only replay of every defense.
+- `npm run build`: production build succeeds for Khet, the puzzle lab/worker, the graphical tournament/worker, and the archived Match‑3 (46 modules).
+- Production Chromium puzzle checks solved all six compositions through actual controls, verified three five-ply mates and 5/6/6 reflections, hints, refutation/undo, notation clipboard, filters, local progress, step/auto playback without progress credit, pause/resume, and keyboard navigation. Puzzle mode made zero image/model requests and produced no console errors.
+- Final responsive checks found no horizontal overflow on the puzzle lab, main game, or tournament at 13 viewport widths from 320 through 1440 px, including the 401/480/701/820 px navigation breakpoints.
 - Headless Chromium checks covered all ten classes through actual UI controls, including a real loss followed by Phoenix revival, human/AI turns, model downloads, the archive, and mobile layouts without console errors.
 - Production-browser tournament checks ran a real ten-match worker tournament, downloaded and unpacked its ZIP, verified cancellation and all grid counts, and found no console errors or horizontal overflow at 320 px. These were short functional runs, not the 1,000-game Fox or 10,000-game full-grid balance results.
 - Browser asset checks previously downloaded all four original `.blend` files and verified their byte sizes and `BLENDER-v405` headers.
