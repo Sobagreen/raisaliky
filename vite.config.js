@@ -20,7 +20,9 @@ export default defineConfig({
         khet: fileURLToPath(new URL('./index.html', import.meta.url)),
         tournament: fileURLToPath(new URL('./tournament.html', import.meta.url)),
         puzzles: fileURLToPath(new URL('./puzzles.html', import.meta.url)),
-        'raisaliky-match3': fileURLToPath(new URL('./archive/raisaliky-match3/index.html', import.meta.url)),
+        ...(process.env.KHET_PACKAGE_BUILD === '1' ? {} : {
+          'raisaliky-match3': fileURLToPath(new URL('./archive/raisaliky-match3/index.html', import.meta.url)),
+        }),
       },
     },
   },

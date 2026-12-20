@@ -6,3 +6,7 @@ dist/
 playwright-report/
 test-results/
 simulations/
+
+# Generated standalone Windows builds and temporary packaging cache
+release/
+.desktop-cache/
