@@ -47,6 +47,7 @@ const pending = new Map();
 let solved = loadSolved();
 let rootDefenseActions = [];
 let defenseSolved = false;
+let threePuzzle = null;
 
 function loadSolved() {
   try {
@@ -517,6 +518,12 @@ function render() {
   renderLog();
   renderLaserReadout();
   renderControls();
+  const actions = canInteract() && selected !== null
+    ? getPuzzleActions(state).filter((action) => actionOrigin(action) === selected) : [];
+  const onLine = history.every((entry, index) => puzzle.solution[index] && sameAction(entry.action, hydratePuzzleAction(puzzle.solution[index])));
+  const hint = hintLevel >= 3 && mode === 'solve' && onLine && puzzle.solution[history.length] ? hydratePuzzleAction(puzzle.solution[history.length]) : null;
+  const hintSquares = hint ? [actionOrigin(hint), actionTarget(hint)].filter((at) => at !== null) : [];
+  threePuzzle?.update({ state, classes: { silver: 'mantis', red: 'phoenix' }, selected, actions, hintSquares, laser: state.lastLaser, action: state.lastAction });
 }
 
 function markSolved() {
@@ -914,6 +921,8 @@ window.KhetPuzzles = {
   getPuzzles: () => PUZZLES.map(({ id, title, category, goalType, mechanic, difficulty, maxSolverMoves, expectedReflections }) => ({ id, title, category, goalType, mechanic, difficulty, maxSolverMoves, expectedReflections })),
   getHistory: () => history.map((entry) => ({ owner: entry.owner, notation: actionNotation(entry.action), reflections: entry.laser.reflections.length, outcome: laserOutcomeText(entry.laser), automatic: entry.automatic })),
   getNotation: () => $('#puzzleNotation').value,
+  getThreeStatus: () => threePuzzle?.getStatus() || null,
+  projectSquare: (at) => threePuzzle?.projectSquare(at) || null,
 };
 
 renderMeta();
@@ -923,3 +932,25 @@ renderLibrary();
 setDefaultStatus();
 render();
 analyzeRoot();
+
+async function startPuzzle3d() {
+  try {
+    const { KhetThreeGame } = await import('./khet/three-game.js');
+    const instance = new KhetThreeGame($('#puzzleThreeMount'), {
+      reducedMotion,
+      onSquare: (at) => $(`#puzzleBoard .board-cell[data-index="${at}"]`)?.click(),
+      onStatus: (message) => { $('#puzzleThreeStatus').textContent = message; },
+    });
+    instance.init();
+    threePuzzle = instance;
+    instance.setEnabled(true);
+    $('#puzzleThreeStatus').textContent = '3D · перетащи для вращения';
+    render();
+  } catch (error) {
+    console.error('3D puzzle board unavailable:', error);
+    $('#puzzleThreeStatus').textContent = '3D недоступен. Включите WebGL и обновите страницу.';
+    $('#puzzleThreeMount').textContent = 'Для игры требуется WebGL. Проверьте настройки браузера и обновите страницу.';
+  }
+}
+$('#puzzleCamera').addEventListener('change', (event) => threePuzzle?.setView(event.target.value));
+startPuzzle3d();

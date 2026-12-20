@@ -11,9 +11,11 @@ const HERO_FILES = {
   elephant: 'elephant_moss_trunk', phoenix: 'phoenix_sunplume',
 };
 const DIR_ANGLE = { N: 0, E: -Math.PI / 2, S: Math.PI, W: Math.PI / 2 };
-const OWNER_COLOR = { silver: 0xb8d8cd, red: 0xe06452 };
+// Armies use their class palette; neutral owner rings retain side identity even in mirror matches.
+export const CLASS_PALETTE = { mantis: 0x79c83d, badger: 0xd8a93d, butterfly: 0xa676d8, owl: 0x68b9df, scorpion: 0xe26943, crocodile: 0x26b580, fox: 0xf18a36, rhino: 0x8c85b4, elephant: 0x8ba78a, phoenix: 0xe63f38 };
+const OWNER_COLOR = { silver: 0xd8f5eb, red: 0xffa259 };
 const LASER_COLOR = { silver: 0x8fffe1, red: 0xff6655 };
-const MODEL_BASE = `${import.meta.env.BASE_URL}models/`;
+const MODEL_BASE = `${import.meta.env?.BASE_URL || '/'}models/`;
 
 function squarePosition(at, y = 0) {
   const { r, c } = toCoords(at);
@@ -57,6 +59,7 @@ export class KhetThreeGame {
     this.laserStarted = 0;
     this.elapsed = 0;
     this.pointerStart = null;
+    this.keyboardSquare = 0;
     this.frame = null;
     this.loadedHeroes = 0;
     this.failedHeroes = new Set();
@@ -77,7 +80,9 @@ export class KhetThreeGame {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.domElement.setAttribute('aria-label', 'Интерактивная трёхмерная доска Khet. Нажимайте фигуры и клетки; перетаскивайте для вращения камеры.');
-    this.renderer.domElement.setAttribute('role', 'img');
+    this.renderer.domElement.setAttribute('role', 'application');
+    this.renderer.domElement.setAttribute('tabindex', '0');
+    this.renderer.domElement.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown ArrowLeft ArrowRight Enter Space');
     this.renderer.domElement.dataset.threeBoard = 'true';
     this.mount.replaceChildren(this.renderer.domElement);
 
@@ -119,7 +124,7 @@ export class KhetThreeGame {
     this.renderer.domElement.addEventListener('webglcontextlost', (event) => {
       event.preventDefault();
       this.enabled = false;
-      this.onStatus?.('WebGL-контекст потерян; включён запасной 2D-режим', 'error');
+      this.onStatus?.('WebGL-контекст потерян. Обновите страницу.', 'error');
       window.dispatchEvent(new CustomEvent('khet-three-fallback'));
     });
     this.ready = true;
@@ -210,6 +215,22 @@ export class KhetThreeGame {
         }
       }
     });
+    canvas.addEventListener('keydown', (event) => {
+      const directions = { ArrowUp: [1, 0], ArrowDown: [-1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+      if (directions[event.key]) {
+        event.preventDefault();
+        const { r, c } = toCoords(this.keyboardSquare);
+        const [dr, dc] = directions[event.key];
+        this.keyboardSquare = Math.max(0, Math.min(7, r + dr)) * 10 + Math.max(0, Math.min(9, c + dc));
+        if (this.lastView) this.update(this.lastView);
+        this.onStatus?.(`Клавиатура · ${String.fromCharCode(65 + this.keyboardSquare % 10)}${Math.floor(this.keyboardSquare / 10) + 1} · Enter выбрать`, 'ready');
+      } else if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        this.onSquare?.(this.keyboardSquare);
+      }
+    });
+    canvas.addEventListener('focus', () => { this.keyboardActive = true; if (this.lastView) this.update(this.lastView); });
+    canvas.addEventListener('blur', () => { this.keyboardActive = false; if (this.lastView) this.update(this.lastView); });
     canvas.addEventListener('pointercancel', () => { this.pointerStart = null; canvas.style.cursor = 'grab'; });
     canvas.style.cursor = 'grab';
   }
@@ -288,33 +309,70 @@ export class KhetThreeGame {
     return promise;
   }
 
-  createProceduralPiece(piece) {
+  createProceduralPiece(piece, classId) {
     const root = new THREE.Group();
     const visual = new THREE.Group();
     root.add(visual);
     const owner = OWNER_COLOR[piece.owner];
-    const dark = material(piece.owner === 'silver' ? 0x294a40 : 0x4b2423, { metalness: 0.55 });
-    const bright = material(owner, { metalness: 0.72, roughness: 0.26 });
+    const classColor = CLASS_PALETTE[classId] || 0x78b99a;
+    const darkColor = new THREE.Color(classColor).multiplyScalar(0.22);
+    const dark = material(darkColor, { metalness: 0.55 });
+    const bright = material(classColor, { metalness: 0.55, roughness: 0.32 });
     const glow = material(owner, { emissive: owner, emissiveIntensity: 0.32, metalness: 0.45 });
     mesh(new THREE.CylinderGeometry(0.37, 0.41, 0.10, 32), dark, visual, [0, 0.05, 0]);
     mesh(new THREE.TorusGeometry(0.35, 0.025, 8, 32), glow, visual, [0, 0.11, 0]).rotation.x = Math.PI / 2;
 
-    if (piece.type === 'pyramid' || piece.type === 'echo') {
-      const body = mesh(new THREE.ConeGeometry(0.31, 0.62, 4), bright, visual, [0, 0.43, 0]);
-      body.rotation.y = Math.PI / 4;
-      const mirror = mesh(new THREE.BoxGeometry(0.55, 0.48, 0.035), material(0xbfffee, { emissive: 0x5fffd4, emissiveIntensity: 0.5, metalness: 0.9, roughness: 0.12 }), visual, [0, 0.46, 0]);
-      mirror.rotation.y = Math.PI / 4;
-      if (piece.type === 'echo') visual.scale.setScalar(0.82);
-    } else if (piece.type === 'scarab') {
-      const body = mesh(new THREE.SphereGeometry(0.27, 20, 14), dark, visual, [0, 0.36, 0]);
-      body.scale.set(1, 0.72, 1.25);
-      for (const side of [-1, 1]) {
-        const wing = mesh(new THREE.BoxGeometry(0.38, 0.055, 0.48), bright, visual, [side * 0.25, 0.43, 0]);
-        wing.rotation.z = side * 0.35;
-        wing.rotation.y = side * 0.35;
+    if (piece.type === 'pyramid' || piece.type === 'scarab' || piece.type === 'echo') {
+      const isDouble = piece.type !== 'pyramid';
+      // In local N orientation the N and E faces reflect. The diagonal
+      // mirror plane joins NW to SE; its NE face is cyan, the SW face
+      // of a pyramid is dark. Scarab/Echo reflect from both sides.
+      const pedestal = mesh(new THREE.CylinderGeometry(0.29, 0.34, 0.12, 4), bright, visual, [0, 0.19, 0]);
+      pedestal.rotation.y = Math.PI / 4;
+      const slab = mesh(new THREE.BoxGeometry(0.73, 0.52, 0.075), dark, visual, [0, 0.51, 0]);
+      slab.rotation.y = 3 * Math.PI / 4;
+      const trim = material(0xd7b968, { metalness:0.78, roughness:0.25, emissive:0x39280d, emissiveIntensity:0.3 });
+      for (const y of [0.25, 0.77]) {
+        const frame = mesh(new THREE.BoxGeometry(0.76, 0.035, 0.11), trim, visual, [0, y, 0]);
+        frame.rotation.y = 3 * Math.PI / 4;
       }
-      const mirror = mesh(new THREE.BoxGeometry(0.62, 0.36, 0.025), glow, visual, [0, 0.55, 0]);
-      mirror.rotation.y = Math.PI / 4;
+      for (const side of [-1, 1]) {
+        const frame = mesh(new THREE.BoxGeometry(0.04, 0.53, 0.11), trim, visual, [-side * 0.258, 0.51, -side * 0.258]);
+        frame.rotation.y = 3 * Math.PI / 4;
+      }
+      const mirrorMaterial = new THREE.MeshStandardMaterial({ color: 0xb9ffff, emissive: 0x44dcd4, emissiveIntensity: 0.75, metalness: 0.9, roughness: 0.1, side: THREE.FrontSide });
+      const reflective = mesh(new THREE.PlaneGeometry(0.67, 0.46), mirrorMaterial, visual, [0.029, 0.51, -0.029]);
+      reflective.rotation.y = 3 * Math.PI / 4;
+      reflective.name = 'mirror-reflective-front';
+      if (isDouble) {
+        const reverse = mesh(new THREE.PlaneGeometry(0.67, 0.46), mirrorMaterial, visual, [-0.029, 0.51, 0.029]);
+        reverse.rotation.y = -Math.PI / 4;
+        reverse.name = 'mirror-reflective-back';
+        const crest = mesh(new THREE.SphereGeometry(0.11, 16, 10), bright, visual, [0, 0.85, 0]);
+        crest.scale.set(1, 0.75, 1);
+        for (const side of [-1, 1]) {
+          const wing = mesh(new THREE.SphereGeometry(0.18, 16, 12), bright, visual, [side * 0.20, 0.31, -side * 0.20]);
+          wing.scale.set(1.1, 0.38, 0.72);
+          wing.rotation.y = Math.PI / 4;
+        }
+      } else {
+        const rear = mesh(new THREE.PlaneGeometry(0.67, 0.46), new THREE.MeshStandardMaterial({ color: 0x602923, emissive: 0x9a261c, emissiveIntensity: 0.35, roughness: 0.75 }), visual, [-0.029, 0.51, 0.029]);
+        rear.rotation.y = -Math.PI / 4;
+        rear.name = 'mirror-vulnerable-back';
+      }
+      // Luminous floor-level edge markers are visible from the top as well as
+      // from oblique angles. Their local placement rotates with the piece.
+      const edges = [ ['N',0,-0.34], ['E',0.34,0], ['S',0,0.34], ['W',-0.34,0] ];
+      for (const [side,x,z] of edges) {
+        const reflects = isDouble || side === 'N' || side === 'E';
+        const color = reflects ? 0x70fff1 : 0xff6458;
+        const bar = mesh(new THREE.BoxGeometry(side === 'N' || side === 'S' ? 0.40 : 0.055, 0.06, side === 'N' || side === 'S' ? 0.055 : 0.40), new THREE.MeshStandardMaterial({color, emissive:color, emissiveIntensity:0.9, roughness:0.32}), visual, [x, 0.24, z]);
+        bar.name = `optical-${side}-${reflects ? 'reflecting' : 'vulnerable'}`;
+      }
+      if (piece.type === 'echo') {
+        const band = mesh(new THREE.TorusGeometry(0.25, 0.018, 8, 24), glow, visual, [0, 0.86, 0]);
+        band.rotation.x = Math.PI / 2;
+      }
     } else if (piece.type === 'anubis') {
       const body = mesh(new THREE.SphereGeometry(0.25, 18, 12), dark, visual, [0, 0.34, 0.05]);
       body.scale.set(0.85, 1.25, 1);
@@ -324,11 +382,19 @@ export class KhetThreeGame {
         const ear = mesh(new THREE.ConeGeometry(0.075, 0.28, 4), bright, visual, [side * 0.10, 0.91, -0.06]);
         ear.rotation.z = side * -0.12;
       }
+      for (const side of [-1, 1]) {
+        mesh(new THREE.SphereGeometry(0.035, 12, 8), new THREE.MeshStandardMaterial({color:0xffedaa, emissive:0xffc355, emissiveIntensity:1}), visual, [side * 0.085, 0.70, -0.228]);
+      }
+      mesh(new THREE.CylinderGeometry(0.30, 0.32, 0.06, 8), bright, visual, [0, 0.18, 0]);
       const shield = mesh(new THREE.BoxGeometry(0.48, 0.47, 0.045), material(0xe7c876, { emissive: 0x8a5a16, emissiveIntensity: 0.35, metalness: 0.8 }), visual, [0, 0.47, -0.32]);
       shield.rotation.x = -0.12;
+      const shieldMark = mesh(new THREE.BoxGeometry(0.07, 0.30, 0.025), glow, visual, [0,0.48,-0.35]);
+      shieldMark.rotation.x = -0.12;
     } else if (piece.type === 'sphinx') {
       mesh(new THREE.CylinderGeometry(0.29, 0.36, 0.68, 4), dark, visual, [0, 0.42, 0]).rotation.y = Math.PI / 4;
       mesh(new THREE.BoxGeometry(0.42, 0.28, 0.48), bright, visual, [0, 0.72, -0.05]);
+      mesh(new THREE.CylinderGeometry(0.34, 0.37, 0.07, 4), glow, visual, [0,0.23,0]).rotation.y = Math.PI / 4;
+      for (const side of [-1, 1]) mesh(new THREE.SphereGeometry(0.045, 12, 8), glow, visual, [side*0.15, 0.75, -0.30]);
       const crystal = mesh(new THREE.OctahedronGeometry(0.18), glow, visual, [0, 1.00, -0.12]);
       crystal.name = 'sphinx-crystal';
       mesh(new THREE.CylinderGeometry(0.07, 0.11, 0.42, 12), bright, visual, [0, 0.73, -0.38]).rotation.x = Math.PI / 2;
@@ -372,6 +438,11 @@ export class KhetThreeGame {
     for (const item of [arrow, stun, shield]) if (item) entry.visual.add(item);
     const model = cloneSkeleton(template.scene);
     model.userData.sharedHero = true;
+    const classColor = CLASS_PALETTE[classId] || 0x78b99a;
+    mesh(new THREE.CylinderGeometry(0.36, 0.4, 0.10, 32), material(classColor, {metalness:0.65}), entry.visual, [0, 0.05, 0]);
+    const ring = mesh(new THREE.TorusGeometry(0.35, 0.025, 8, 32), material(OWNER_COLOR[piece.owner], {emissive:OWNER_COLOR[piece.owner], emissiveIntensity:0.4}), entry.visual, [0,0.11,0]);
+    ring.rotation.x = Math.PI / 2;
+    model.position.y = 0.12;
     entry.visual.add(model);
     entry.heroClass = classId;
     const idle = template.animations.find((clip) => /idle/i.test(clip.name)) || template.animations[0];
@@ -386,13 +457,13 @@ export class KhetThreeGame {
   }
 
   createPiece(piece, at, classes) {
-    const { root, visual } = this.createProceduralPiece(piece);
+    const { root, visual } = this.createProceduralPiece(piece, classes[piece.owner]);
     root.position.copy(squarePosition(at));
     root.rotation.y = DIR_ANGLE[piece.dir] || 0;
     root.userData.square = at;
     root.userData.pieceId = piece.id;
     this.scene.add(root);
-    const entry = { root, visual, pieceId: piece.id, type: piece.type, owner: piece.owner, at, dir: piece.dir, heroClass: null, mixer: null, born: this.elapsed, move: null, turn: null, selectedRing: null };
+    const entry = { root, visual, pieceId: piece.id, type: piece.type, owner: piece.owner, classId: classes[piece.owner], at, dir: piece.dir, heroClass: null, mixer: null, born: this.elapsed, move: null, turn: null, selectedRing: null };
     const ring = mesh(new THREE.TorusGeometry(0.43, 0.025, 8, 32), new THREE.MeshBasicMaterial({ color: 0xb7f36b, transparent: true, opacity: 0.9 }), root, [0, 0.13, 0]);
     ring.rotation.x = Math.PI / 2;
     ring.visible = false;
@@ -431,7 +502,7 @@ export class KhetThreeGame {
     if (!laser?.points?.length) return;
     const group = new THREE.Group();
     const color = LASER_COLOR[laser.shooter] || 0xffffff;
-    const points = laser.points.map((point) => new THREE.Vector3(point.c - 4.5, 0.83, 3.5 - point.r));
+    const points = laser.points.map((point) => new THREE.Vector3(point.c - 4.5, 0.51, 3.5 - point.r));
     for (let index = 1; index < points.length; index++) {
       const start = points[index - 1], end = points[index];
       const delta = end.clone().sub(start);
@@ -469,7 +540,18 @@ export class KhetThreeGame {
       if (!piece) continue;
       seen.add(piece.id);
       let entry = this.pieces.get(piece.id);
-      if (!entry) entry = this.createPiece(piece, at, classes);
+      if (entry && (entry.classId !== classes[piece.owner] || entry.type !== piece.type || entry.owner !== piece.owner)) {
+        this.scene.remove(entry.root);
+        if (entry.mixer) this.mixers.delete(entry.mixer);
+        this.disposePieceObject(entry.root);
+        this.pieces.delete(piece.id);
+        entry = null;
+      }
+      if (!entry) {
+        const retired = this.retiring.get(piece.id);
+        if (retired) { this.scene.remove(retired.root); this.disposePieceObject(retired.root); this.retiring.delete(piece.id); }
+        entry = this.createPiece(piece, at, classes);
+      }
       const position = squarePosition(at);
       if (entry.at !== at) {
         entry.move = { from: entry.root.position.clone(), to: position, started: this.elapsed, duration: this.reducedMotion ? 0 : 0.62 };
@@ -528,8 +610,10 @@ export class KhetThreeGame {
       const at = tile.userData.square;
       const selectedHere = selected === at;
       const target = targets.get(at);
+      const keyboardHere = this.keyboardActive && this.keyboardSquare === at;
+      const hinted = view.hintSquares?.includes(at);
       const last = view.action && (view.action.to === at || view.action.at === at);
-      tile.material.emissive.setHex(selectedHere ? 0x3d6b27 : target ? 0x244d32 : last ? 0x4a3512 : 0x000000);
+      tile.material.emissive.setHex(selectedHere ? 0x3d6b27 : keyboardHere ? 0x47645a : hinted ? 0x624813 : target ? 0x244d32 : last ? 0x4a3512 : 0x000000);
       tile.material.emissiveIntensity = selectedHere || target ? 0.85 : 0.55;
       tile.position.y = target ? 0.015 + Math.sin(this.elapsed * 4 + at) * 0.025 : -0.07;
     }

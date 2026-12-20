@@ -80,18 +80,30 @@
             <section class="panel legend-panel">
               <div class="panel-heading"><span class="eyebrow">ЛЕГЕНДА ПОЛЯ</span></div>
               <div class="zone-legend"><span><i class="zone-swatch zone-swatch--silver">✦</i> только серебро</span><span><i class="zone-swatch zone-swatch--red">◈</i> только красные</span></div>
-              <div class="piece-legend"><span><b>◩</b> пирамида</span><span><b>∞</b> скарабей</span><span><b>⬟</b> Анубис</span><span><b>➤</b> сфинкс</span></div>
+              <div class="side-ring-legend"><span>◯ светлый обод — серебро</span><span>◯ янтарный обод — красные</span></div><div class="mirror-legend"><span><i></i> бирюза — отражает</span><span><i></i> красный — уязвимо</span><span><i></i> золото — щит</span></div><div class="piece-legend"><span><b>◩</b> пирамида</span><span><b>∞</b> скарабей</span><span><b>⬟</b> Анубис</span><span><b>➤</b> сфинкс</span></div>
             </section>
           </aside>
 
           <section class="board-column" aria-label="Игровое поле Khet">
             <div class="board-heading"><div><span class="eyebrow">ТАКТИЧЕСКОЕ ПОЛЕ / A—J · 1—8</span><h2>Зеркальный контур</h2></div><div class="board-heading__right"><span class="live-dot"></span><span id="boardModeLabel">ИИ · ГЛУБИНА 4</span></div></div>
-            <div class="board-view-controls" aria-label="Режим отображения"><button id="view2d" class="text-button" type="button" aria-pressed="true">2D</button><button id="view3d" class="text-button" type="button" aria-pressed="false">3D</button><label for="cameraView">Камера</label><select id="cameraView" disabled><option value="perspective">Перспектива</option><option value="top">Сверху</option><option value="silver">Со стороны серебра</option></select><span id="threeStatus" role="status">2D · доступна клавиатура</span></div>
-            <div id="boardWrap" class="board-wrap">
+            <div class="board-view-controls" aria-label="Камера"><span class="view-badge">✦ LIVE 3D</span><label for="cameraView">Ракурс</label><select id="cameraView"><option value="perspective">Перспектива</option><option value="top">Сверху</option><option value="silver">Со стороны серебра</option></select><span id="threeStatus" role="status">Загрузка 3D…</span></div>
+            <div id="boardWrap" class="board-wrap has-three">
               <div class="board-corner board-corner--tl"></div><div class="board-corner board-corner--tr"></div><div class="board-corner board-corner--bl"></div><div class="board-corner board-corner--br"></div>
               <div id="board" class="khet-board" role="grid" aria-label="Поле 10 на 8. Выбери свою фигуру, затем клетку или поворот." tabindex="0"></div>
-              <div id="threeMount" class="three-mount" aria-hidden="true"></div>
+              <div id="threeMount" class="three-mount is-visible"></div>
               <svg id="laserLayer" class="laser-layer" viewBox="0 0 10 8" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <section class="panel ability-panel ability-overlay">
+              <div class="panel-heading"><span class="eyebrow">03 / КЛАССОВАЯ СПОСОБНОСТЬ</span><button id="abilityPanelToggle" class="ability-toggle" type="button" aria-expanded="true" aria-controls="abilityDetails" title="Свернуть панель способности">−</button><span id="abilityClassMark" class="class-mark">M</span></div>
+              <div id="abilityDetails">
+              <div class="ability-title"><span id="abilityIcon" class="ability-icon">⚡</span><div><h3 id="abilityName">Пробивной лазер</h3><p id="abilityOwner">Богомол · серебро</p></div></div>
+              <p id="abilityDescription" class="ability-description"></p>
+              <div class="cooldown-track"><div id="cooldownBar" class="cooldown-bar"></div></div>
+              <div class="ability-meta"><span id="abilityCooldown">ГОТОВО К ПРИМЕНЕНИЮ</span><b id="abilityCooldownNumber">0 / 5</b></div>
+              <button id="abilityButton" class="primary-button ability-button" type="button"><span>Вооружить лазер</span><b>⚡</b></button>
+              <p id="abilityModeHint" class="ability-mode-hint">Активация бесплатная: затем сделай обычный ход или поворот.</p>
+              <div id="deployDirections" class="deploy-directions hidden"><span>Углы зеркала</span><button id="deployN" type="button" class="is-selected">↗ N</button><button id="deployE" type="button">↘ E</button><button id="deployCancel" type="button">Отмена</button></div>
+              </div>
+            </section>
               <div id="boardToast" class="board-toast" role="status" aria-live="polite"></div>
             </div>
             <div class="board-footer"><span><i class="mouse-symbol"></i> Click / tap: выбрать · соседняя клетка: ход</span><span class="board-footer__right"><i class="live-dot"></i> LASER PHYSICS ONLINE</span></div>
@@ -104,16 +116,7 @@
           </section>
 
           <aside class="side-column side-column--right">
-            <section class="panel ability-panel">
-              <div class="panel-heading"><span class="eyebrow">03 / КЛАССОВАЯ СПОСОБНОСТЬ</span><span id="abilityClassMark" class="class-mark">M</span></div>
-              <div class="ability-title"><span id="abilityIcon" class="ability-icon">⚡</span><div><h3 id="abilityName">Пробивной лазер</h3><p id="abilityOwner">Богомол · серебро</p></div></div>
-              <p id="abilityDescription" class="ability-description"></p>
-              <div class="cooldown-track"><div id="cooldownBar" class="cooldown-bar"></div></div>
-              <div class="ability-meta"><span id="abilityCooldown">ГОТОВО К ПРИМЕНЕНИЮ</span><b id="abilityCooldownNumber">0 / 5</b></div>
-              <button id="abilityButton" class="primary-button ability-button" type="button"><span>Вооружить лазер</span><b>⚡</b></button>
-              <p id="abilityModeHint" class="ability-mode-hint">Активация бесплатная: затем сделай обычный ход или поворот.</p>
-              <div id="deployDirections" class="deploy-directions hidden"><span>Углы зеркала</span><button id="deployN" type="button" class="is-selected">↗ N</button><button id="deployE" type="button">↘ E</button><button id="deployCancel" type="button">Отмена</button></div>
-            </section>
+
 
             <section class="panel bot-panel">
               <div class="panel-heading"><span class="eyebrow">04 / AI ENGINE</span><span class="tiny-label">αβ</span></div>
@@ -128,7 +131,6 @@
               <button id="drawButton" class="secondary-button" type="button" disabled>Заявить ничью · 3 повторения</button>
               <a class="secondary-button" href="/tournament.html">Турнир ботов <b>▶</b></a>
               <a class="secondary-button" href="/puzzles.html">Задачи Khet · мат и отражения <b>◆</b></a>
-              <a class="secondary-button archive-link" href="/archive/raisaliky-match3/">Архив Raisaliky Match‑3 <b>↗</b></a>
             </section>
           </aside>
         </div>
@@ -147,7 +149,7 @@
         <p class="modal__lead">Цель — лучом поразить фараона соперника. Серебро ходит первым. После каждого действия выстрел обязательен и выполняется автоматически.</p>
         <div class="help-grid">
           <div><span>01</span><b>Одно действие</b><p>Перемести любую свою фигуру на соседнюю клетку в любом из 8 направлений <i>или</i> поверни её на 90°. Совмещать действие и поворот нельзя.</p></div>
-          <div><span>02</span><b>Зеркала решают</b><p>Пирамида отражает с двух сторон и уязвима с двух других. Скарабей отражает всегда и не уничтожается. Анубис неуязвим только спереди.</p></div>
+          <div><span>02</span><b>Зеркала решают</b><p>Бирюзовые грани и полоски отражают; красные указывают уязвимые стороны. Пирамида отражает с двух сторон, скарабей и эхо — с четырёх. Золотой щит Анубиса поглощает луч только спереди. Светлый обод — серебро, янтарный — красные; цвет корпуса зависит от класса.</p></div>
           <div><span>03</span><b>Скарабей меняет</b><p>Скарабей может обменяться местами только с соседней своей пирамидой или своим Анубисом. Чужие фигуры, фараон, другой скарабей и эхо-зеркало не подходят.</p></div>
           <div><span>04</span><b>Сфинкс стреляет</b><p>Сфинкс неподвижен. Вместо хода его можно повернуть так, чтобы лазер смотрел вдоль ряда или колонки внутрь поля. Попадание в сфинкса безопасно.</p></div>
         </div>
