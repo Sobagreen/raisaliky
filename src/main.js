@@ -41,7 +41,7 @@ let deployDir = 'N';
 let animationView = null;
 let threeGame = null;
 let threeLoading = false;
-let desiredBoardView = '2d';
+
 let history = [];
 let positionCounts = new Map();
 let manualDraw = false;
@@ -940,53 +940,44 @@ function onBoardKeyDown(event) {
   $(`.board-cell[data-index="${toIndex(nr, nc)}"]`)?.focus();
 }
 
-async function setBoardView(view) {
-  desiredBoardView = view;
-  if (view === '3d' && !threeGame && !threeLoading) {
-    threeLoading = true;
-    $('#threeStatus').textContent = 'Загрузка 3D…';
-    try {
-      const { KhetThreeGame } = await import('./khet/three-game.js');
-      const instance = new KhetThreeGame($('#threeMount'), {
-        reducedMotion,
-        onSquare: (at) => $(`#board .board-cell[data-index="${at}"]`)?.click(),
-        onStatus: (message) => { $('#threeStatus').textContent = message; },
-      });
-      instance.init();
-      threeGame = instance;
-    } catch (error) {
-      console.warn('3D unavailable', error);
-      $('#threeStatus').textContent = '3D недоступен · используется 2D';
-      view = '2d';
-      desiredBoardView = '2d';
-    } finally {
-      threeLoading = false;
-    }
-  } else if (view === '3d' && !threeGame) return;
-  const enabled = desiredBoardView === '3d' && view === '3d' && !!threeGame;
-  $('#boardWrap').classList.toggle('has-three', enabled);
-  $('#threeMount').setAttribute('aria-hidden', String(!enabled));
-  $('#board').setAttribute('aria-hidden', String(enabled));
-  $('#view2d').setAttribute('aria-pressed', String(!enabled));
-  $('#view3d').setAttribute('aria-pressed', String(enabled));
-  $('#cameraView').disabled = !enabled;
-  threeGame?.setEnabled(enabled);
-  if (!enabled && !$('#threeStatus').textContent.includes('недоступен')) $('#threeStatus').textContent = '2D · доступна клавиатура';
-  if (enabled) $('#threeStatus').textContent = '3D · перетащи для вращения';
-  refresh();
+async function startThreeBoard() {
+  if (threeLoading || threeGame) return;
+  threeLoading = true;
+  try {
+    const { KhetThreeGame } = await import('./khet/three-game.js');
+    const instance = new KhetThreeGame($('#threeMount'), {
+      reducedMotion,
+      onSquare: (at) => $(`#board .board-cell[data-index="${at}"]`)?.click(),
+      onStatus: (message) => { $('#threeStatus').textContent = message; },
+    });
+    instance.init();
+    threeGame = instance;
+    instance.setEnabled(true);
+    $('#threeStatus').textContent = '3D · перетащи для вращения';
+    refresh();
+  } catch (error) {
+    console.error('3D board unavailable:', error);
+    $('#threeStatus').textContent = '3D недоступен. Включите WebGL и обновите страницу.';
+    $('#threeMount').textContent = 'Для игры требуется WebGL. Проверьте настройки браузера и обновите страницу.';
+  } finally { threeLoading = false; }
 }
 
 function bindEvents() {
   $('#board').addEventListener('click', onBoardClick);
-  $('#view2d').addEventListener('click', () => setBoardView('2d'));
-  $('#view3d').addEventListener('click', () => setBoardView('3d'));
   $('#cameraView').addEventListener('change', (event) => threeGame?.setView(event.target.value));
-  window.addEventListener('khet-three-fallback', () => setBoardView('2d'));
+  window.addEventListener('khet-three-fallback', () => { $('#threeStatus').textContent = 'WebGL потерян — обновите страницу'; });
   $('#board').addEventListener('keydown', onBoardKeyDown);
   $('#rotateLeft').addEventListener('click', () => rotateSelected(-1));
   $('#rotateRight').addEventListener('click', () => rotateSelected(1));
   $('#cancelSelection').addEventListener('click', cancelSelection);
   $('#abilityButton').addEventListener('click', toggleAbility);
+  $('#abilityPanelToggle').addEventListener('click', (event) => {
+    const expanded = event.currentTarget.getAttribute('aria-expanded') === 'true';
+    event.currentTarget.setAttribute('aria-expanded', String(!expanded));
+    event.currentTarget.textContent = expanded ? '+' : '−';
+    event.currentTarget.title = expanded ? 'Развернуть панель способности' : 'Свернуть панель способности';
+    $('#abilityDetails').hidden = expanded;
+  });
   $('#deployN').addEventListener('click', () => { deployDir = 'N'; refresh(); });
   $('#deployE').addEventListener('click', () => { deployDir = 'E'; refresh(); });
   $('#deployCancel').addEventListener('click', cancelSelection);
@@ -1028,4 +1019,5 @@ renderClassHelp();
 positionCounts.set(positionKey(state), 1);
 updateSetup();
 refresh();
+startThreeBoard();
 if (isAiTurn()) scheduleAi();

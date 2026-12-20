@@ -474,3 +474,28 @@ select { width: 100%; padding: 10px; border: 1px solid var(--stroke-bright); bor
 .board-wrap.has-three .khet-board { visibility:hidden; }
 .board-wrap.has-three .laser-layer { visibility:hidden; }
 @media (max-width: 700px) { .three-mount { inset:6px; } .board-view-controls span { width:100%; margin-left:0; } }
+
+/* 3D-only game presentation */
+.view-badge { color:#c5f976; letter-spacing:.12em; font-weight:700; }
+.three-mount.is-visible { display:block; }
+.mirror-legend { display:flex; flex-direction:column; gap:7px; padding-top:12px; color:var(--muted-bright); font-size:10px; }
+.mirror-legend span { display:flex; align-items:center; gap:7px; }
+.mirror-legend i { width:17px; height:4px; border-radius:2px; background:#68f9ee; box-shadow:0 0 7px #68f9ee; }
+.mirror-legend span:nth-child(2) i { background:#ff716b; box-shadow:0 0 7px #ff716b; }
+.mirror-legend span:nth-child(3) i { background:#ffd778; box-shadow:0 0 7px #ffd778; }
+.ability-overlay { position:absolute; z-index:10; right:22px; top:22px; width:min(215px, 32%); padding:12px; background:rgba(5,20,15,.92); backdrop-filter:blur(12px); box-shadow:0 8px 24px #0008; }
+.ability-overlay .panel-heading { margin-bottom:8px; }
+.ability-overlay .ability-description { display:none; }
+.ability-overlay .ability-title { margin-bottom:7px; }
+.ability-overlay .ability-title h3 { font-size:12px; }
+.ability-overlay .ability-icon { width:30px; height:30px; font-size:17px; }
+.ability-overlay .ability-meta { margin:6px 0; font-size:8px; }
+.ability-overlay .ability-button { min-height:34px; padding:7px 9px; font-size:9px; }
+.ability-overlay .ability-mode-hint { font-size:9px; margin-top:6px; line-height:1.3; }
+.ability-overlay .deploy-directions { flex-wrap:wrap; }
+@media (max-width:700px) { .ability-overlay { position:relative; z-index:9; top:auto; right:auto; width:auto; margin:7px 0 0; } .board-wrap.has-three .three-mount { bottom:unset; height:calc((100% - 12px - var(--ability-height, 150px))); } }
+@media (max-width:700px) { .board-wrap.has-three .three-mount { inset:6px 6px auto; height:auto; aspect-ratio:10 / 8; } }
+.ability-toggle { margin-left:auto; padding:0 5px; color:var(--lime); background:transparent; border:0; font-size:17px; cursor:pointer; }
+#abilityDetails[hidden] { display:none; }
+.side-ring-legend { display:flex; flex-direction:column; gap:5px; padding-top:12px; color:#d8f5eb; font-size:10px; }
+.side-ring-legend span:nth-child(2) { color:#ffa259; }

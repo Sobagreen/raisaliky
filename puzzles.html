@@ -39,8 +39,8 @@
         </div>
         <div class="puzzles-hero__badges" aria-label="Сводка раздела">
           <span><b>33</b> этюда</span>
-          <span><b>06</b> категорий</span>
-          <span><b>05</b> в каждой</span>
+          <span><b>07</b> категорий</span>
+          <span><b>03–05</b> в каждой</span>
         </div>
       </section>
 
@@ -64,14 +64,16 @@
             <div class="puzzle-meta"><span>КЛАССИКА</span><span>БЕЗ СПОСОБНОСТЕЙ</span><span id="puzzleModeLabel">СОЛО · ВСЕ ХОДЫ ВАШИ</span></div>
           </header>
 
-          <div class="puzzle-board-heading"><div><span class="eyebrow">ГЕОМЕТРИЧЕСКИЙ РЕЖИМ / A—J · 1—8</span><h2>Поле композиции</h2></div><span id="puzzleTurnLabel" class="tiny-label">ХОД СЕРЕБРА</span></div>
-          <div id="puzzleBoardWrap" class="board-wrap puzzle-board-wrap">
+          <div class="puzzle-board-heading"><div><span class="eyebrow">3D ЛАБОРАТОРИЯ / A—J · 1—8</span><h2>Поле композиции</h2></div><span id="puzzleTurnLabel" class="tiny-label">ХОД СЕРЕБРА</span></div>
+          <div class="board-view-controls"><span class="view-badge">✦ LIVE 3D</span><label for="puzzleCamera">Ракурс</label><select id="puzzleCamera"><option value="perspective">Перспектива</option><option value="top">Сверху</option><option value="silver">Со стороны серебра</option></select><span id="puzzleThreeStatus" role="status">Загрузка 3D…</span></div>
+          <div id="puzzleBoardWrap" class="board-wrap puzzle-board-wrap has-three">
             <div class="board-corner board-corner--tl"></div><div class="board-corner board-corner--tr"></div>
             <div class="board-corner board-corner--bl"></div><div class="board-corner board-corner--br"></div>
             <div id="puzzleBoard" class="khet-board" role="grid" aria-label="Поле задачи 10 на 8. Выберите фигуру серебра, затем клетку или поворот." tabindex="0"></div>
+            <div id="puzzleThreeMount" class="three-mount is-visible"></div>
             <svg id="puzzleLaserLayer" class="laser-layer" viewBox="0 0 10 8" preserveAspectRatio="none" aria-hidden="true"></svg>
           </div>
-          <div class="puzzle-board-footer"><span>SVG: cyan = отражение · щит = фронт Анубиса · красный штрих = уязвимая сторона · стрелка = направление</span><span id="puzzlePlyLabel">PLY 00</span></div>
+          <div class="puzzle-board-footer"><span>Бирюза = отражение · золото = щит Анубиса · красный = уязвимая грань · перетащите для вращения</span><span id="puzzlePlyLabel">PLY 00</span></div>
 
           <div class="panel puzzle-selection">
             <div class="puzzle-selection__copy"><span id="puzzleSelectionIcon" class="puzzle-selection__icon">⌖</span><div><span class="eyebrow">ВЫБРАННЫЙ ОБЪЕКТ</span><h3 id="puzzleSelectionName">Фигура не выбрана</h3><p id="puzzleSelectionDescription">Нажмите на фигуру стороны, которая сейчас ходит, затем на подсвеченную клетку или кнопку поворота.</p></div></div>
