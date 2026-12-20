@@ -1,4 +1,7 @@
 import { defineConfig } from 'vite';
+import { fileURLToPath, URL } from 'node:url';
+
+const root = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig({
   server: {
@@ -11,6 +14,14 @@ export default defineConfig({
     allowedHosts: ['.e2b.app'],
   },
   build: {
-    chunkSizeWarningLimit: 750,
+    chunkSizeWarningLimit: 900,
+    rollupOptions: {
+      input: {
+        khet: fileURLToPath(new URL('./index.html', import.meta.url)),
+        tournament: fileURLToPath(new URL('./tournament.html', import.meta.url)),
+        puzzles: fileURLToPath(new URL('./puzzles.html', import.meta.url)),
+        'raisaliky-match3': fileURLToPath(new URL('./archive/raisaliky-match3/index.html', import.meta.url)),
+      },
+    },
   },
 });

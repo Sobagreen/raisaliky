@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#07110f" />
+    <meta name="description" content="Графический headless-турнир ботов Khet: классы, глубина AI, прогресс и полный ZIP-отчёт." />
+    <title>Khet — Турнир ботов</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307110f'/%3E%3Cpath d='M12 32h40M32 12v40' stroke='%23b7f36b' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='7' fill='%23b7f36b'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/tournament.css" />
+  </head>
+  <body class="tournament-page">
+    <div class="jungle-ambient" aria-hidden="true">
+      <div class="jungle-ambient__glow jungle-ambient__glow--one"></div>
+      <div class="jungle-ambient__glow jungle-ambient__glow--two"></div>
+      <div class="jungle-ambient__grid"></div>
+      <div class="jungle-ambient__vignette"></div>
+    </div>
+
+    <main class="tournament-shell">
+      <header class="tournament-topbar">
+        <a class="brand" href="/" aria-label="Khet Jungle Protocol — к игре">
+          <span class="brand__sigil" aria-hidden="true"><i></i><b></b><em></em></span>
+          <span class="brand__copy"><strong>KHET</strong><small>JUNGLE PROTOCOL <b>//</b> AI LAB</small></span>
+        </a>
+        <nav class="tournament-nav" aria-label="Разделы Khet">
+          <a class="text-button tournament-back" href="/">Игра</a>
+          <a class="text-button tournament-back is-active" href="/tournament.html" aria-current="page">Турнир <b>▶</b></a>
+          <a class="text-button tournament-back" href="/puzzles.html">Задачи <b>◆</b></a>
+        </nav>
+      </header>
+
+      <section class="tournament-hero">
+        <span class="eyebrow">HEADLESS AI LAB / БЕЗ РЕНДЕРА ПАРТИЙ</span>
+        <h1>Турнир ботов</h1>
+        <p>Настройте матч и запустите его здесь. Правила, классы и AI — те же, что в игре и в CLI; поле не анимируется, а интерфейс остаётся отзывчивым благодаря отдельному worker.</p>
+      </section>
+
+      <div class="tournament-layout">
+        <section class="panel tournament-config" aria-labelledby="configTitle">
+          <div class="panel-heading"><span class="eyebrow">01 / ПАРАМЕТРЫ</span><span class="tiny-label">CONFIG</span></div>
+          <h2 id="configTitle">Новый прогон</h2>
+          <form id="tournamentForm">
+            <label class="tournament-field">Режим турнира
+              <select id="tournamentMode">
+                <option value="single">Один матч</option>
+                <option value="focus">Выбранный класс против всех</option>
+                <option value="all">Все классы против всех</option>
+              </select>
+            </label>
+
+            <div id="singleMatchup" class="tournament-matchup-fields">
+              <div class="tournament-player-fields">
+                <fieldset>
+                  <legend>Игрок 1</legend>
+                  <label class="tournament-field">Класс<select id="tournamentP1Class"></select></label>
+                  <label class="tournament-field">Глубина<input id="tournamentP1Depth" type="number" min="1" max="12" step="1" value="2" required /></label>
+                  <label class="tournament-field">Время на ход, мс<input id="tournamentP1Time" type="number" min="0" max="600000" step="50" value="500" required /></label>
+                </fieldset>
+                <fieldset>
+                  <legend>Игрок 2</legend>
+                  <label class="tournament-field">Класс<select id="tournamentP2Class"></select></label>
+                  <label class="tournament-field">Глубина<input id="tournamentP2Depth" type="number" min="1" max="12" step="1" value="2" required /></label>
+                  <label class="tournament-field">Время на ход, мс<input id="tournamentP2Time" type="number" min="0" max="600000" step="50" value="500" required /></label>
+                </fieldset>
+              </div>
+            </div>
+
+            <div id="focusMatchup" class="tournament-field hidden">Класс, который играет против всех
+              <select id="tournamentFocusClass"></select>
+              <small>Он будет игроком 1 в каждом матче; стороны всё равно чередуются.</small>
+            </div>
+            <p id="allMatchupNote" class="tournament-note hidden">Будут сыграны все упорядоченные пары, включая зеркальные матчи. Глубина и время слотов игрока 1 и 2 берутся из полей ниже.</p>
+
+            <div id="sharedPlayerSettings" class="tournament-player-fields hidden">
+              <fieldset>
+                <legend>Слот игрока 1</legend>
+                <label class="tournament-field">Глубина<input id="tournamentSharedP1Depth" type="number" min="1" max="12" step="1" value="2" required /></label>
+                <label class="tournament-field">Время на ход, мс<input id="tournamentSharedP1Time" type="number" min="0" max="600000" step="50" value="500" required /></label>
+              </fieldset>
+              <fieldset>
+                <legend>Слот игрока 2</legend>
+                <label class="tournament-field">Глубина<input id="tournamentSharedP2Depth" type="number" min="1" max="12" step="1" value="2" required /></label>
+                <label class="tournament-field">Время на ход, мс<input id="tournamentSharedP2Time" type="number" min="0" max="600000" step="50" value="500" required /></label>
+              </fieldset>
+            </div>
+
+            <div class="tournament-options">
+              <label class="tournament-field">Партий на матч<input id="tournamentGames" type="number" min="1" max="100" step="1" value="10" required /></label>
+              <label class="tournament-field">Seed<input id="tournamentSeed" type="number" min="0" max="4294967295" step="1" value="42" required /></label>
+              <label class="tournament-field">Random opening<input id="tournamentOpening" type="number" min="0" max="40" step="1" value="4" required /></label>
+              <label class="tournament-field">Лимит полуходов<input id="tournamentMaxPlies" type="number" min="1" max="2000" step="1" value="240" required /></label>
+              <label class="tournament-field">Root limit<input id="tournamentRootLimit" type="number" min="1" max="512" step="1" value="40" required /></label>
+              <label class="tournament-check"><input id="tournamentAlternateSides" type="checkbox" checked /> Чередовать стороны</label>
+            </div>
+
+            <div class="tournament-estimate" id="tournamentEstimate" aria-live="polite"></div>
+            <p id="tournamentWarning" class="tournament-warning hidden"></p>
+            <p class="tournament-note">Глубина считается в полуходах. <b>0 мс</b> отключает лимит времени, но может работать очень долго. При конечном бюджете фактическая глубина может быть меньше запрошенной — это показывается в отчёте.</p>
+
+            <div class="tournament-actions">
+              <button id="tournamentRun" class="primary-button" type="submit"><span>Запустить турнир</span><b>▶</b></button>
+              <button id="tournamentCancel" class="secondary-button" type="button" disabled>Остановить</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel tournament-results" aria-labelledby="resultsTitle">
+          <div class="panel-heading"><span class="eyebrow">02 / РЕЗУЛЬТАТЫ</span><span class="tiny-label">LIVE REPORT</span></div>
+          <h2 id="resultsTitle">Отчёт</h2>
+          <div id="tournamentIdle" class="tournament-idle"><span>⌁</span><h3>Пока ничего не запущено</h3><p>Выберите параметры слева. Например, режим «Выбранный класс против всех» и класс «Лиса» заменят десять команд в CMD.</p></div>
+
+          <div id="tournamentProgress" class="tournament-progress hidden" role="status" aria-live="polite">
+            <div class="tournament-progress__label"><span id="tournamentProgressText">Подготовка…</span><b id="tournamentProgressPercent">0%</b></div>
+            <div class="tournament-progress__track"><div id="tournamentProgressBar" class="tournament-progress__bar"></div></div>
+            <p id="tournamentProgressDetail">Worker рассчитывает партии без отрисовки поля.</p>
+          </div>
+          <div id="tournamentError" class="tournament-error hidden" role="alert"></div>
+
+          <div id="tournamentReport" class="hidden">
+            <div class="tournament-summary-cards">
+              <div><span>ПАРТИЙ</span><b id="summaryGames">0</b></div>
+              <div><span>ИГРОК 1</span><b id="summaryP1Wins">0</b></div>
+              <div><span>ИГРОК 2</span><b id="summaryP2Wins">0</b></div>
+              <div><span>НИЧЬИ</span><b id="summaryDraws">0</b></div>
+              <div><span>СРЕДНЯЯ ДЛИНА</span><b id="summaryAverage">0</b></div>
+              <div><span>DEPTH SHORTFALLS</span><b id="summaryShortfalls">0</b></div>
+            </div>
+            <div class="tournament-table-wrap">
+              <table class="tournament-table">
+                <caption>Результаты по матчам</caption>
+                <thead><tr><th>Матч</th><th>Игроки</th><th>Игр</th><th>П1</th><th>П2</th><th>Ничьи</th><th>Ср. ply</th><th>Shortfalls</th></tr></thead>
+                <tbody id="tournamentTableBody"></tbody>
+              </table>
+            </div>
+            <details class="tournament-summary-details">
+              <summary>Текстовый итог</summary>
+              <pre id="tournamentSummaryText"></pre>
+            </details>
+            <div class="tournament-downloads">
+              <button id="downloadZip" class="primary-button" type="button"><span>Скачать полный ZIP</span><b>↓</b></button>
+              <button id="downloadCsv" class="secondary-button" type="button">Скачать CSV</button>
+              <button id="downloadJson" class="secondary-button" type="button">Скачать JSON</button>
+              <button id="downloadTxt" class="secondary-button" type="button">Скачать TXT</button>
+            </div>
+            <p class="tournament-note">ZIP содержит папки матчей, полные <b>game-XXXX.log/.json</b>, summary.txt/.json/.csv, games.csv и общий all-results.csv. Браузер сохраняет его в папку «Загрузки».</p>
+          </div>
+        </section>
+      </div>
+      <footer class="tournament-footer"><span>KHET / HEADLESS AI LAB</span><span>Тот же engine и AI, что в игре и CLI · без визуального проигрывания</span></footer>
+    </main>
+    <noscript><div class="noscript">Для турнира нужен JavaScript. Включите его в настройках браузера.</div></noscript>
+    <script type="module" src="/src/tournament.js"></script>
+  </body>
+</html>
