@@ -72,6 +72,10 @@ function independentForcedWin(state, solverMovesLeft, stats, ply = 0) {
   const key = `${positionKey(state)};${solverMovesLeft}`;
   if (stats.memo.has(key)) return stats.memo.get(key);
   const actions = directActions(state);
+  const preferred = stats.preferred.get(positionKey(state));
+  if (preferred && state.current === 'silver') {
+    actions.sort((a, b) => Number(actionNotation(b) === preferred) - Number(actionNotation(a) === preferred));
+  }
   if (!actions.length) {
     stats.memo.set(key, false);
     return false;
@@ -100,7 +104,18 @@ function independentForcedWin(state, solverMovesLeft, stats, ply = 0) {
 }
 
 function independentAnalysis(puzzle, depth) {
-  const stats = { memo: new Map(), defenses: 0, maxSolverMoves: depth };
+  // Move ordering is only an optimization: AND/OR still explores every
+  // necessary defense and independently refutes every shorter claim.
+  const preferred = new Map();
+  let position = directClassicState(puzzle);
+  for (const spec of puzzle.solution) {
+    const wanted = hydratePuzzleAction(spec);
+    const action = directActions(position).find((item) => actionNotation(item) === actionNotation(wanted));
+    assert.ok(action, `${puzzle.id}: illegal authored action`);
+    if (position.current === 'silver') preferred.set(positionKey(position), actionNotation(action));
+    position = directApply(position, action).state;
+  }
+  const stats = { memo: new Map(), defenses: 0, maxSolverMoves: depth, preferred };
   const win = independentForcedWin(directClassicState(puzzle), depth, stats);
   return { win, defenses: stats.defenses };
 }
@@ -133,12 +148,12 @@ function assertClassicActions(state, puzzle) {
   }
 }
 
-test('library contains thirty unique legal classic studies in six balanced categories', () => {
-  assert.equal(PUZZLES.length, 30);
-  assert.equal(PUZZLE_CATEGORIES.length, 6);
-  assert.equal(new Set(PUZZLES.map((puzzle) => puzzle.id)).size, 30);
+test('library contains 33 unique legal classic studies in seven categories', () => {
+  assert.equal(PUZZLES.length, 33);
+  assert.equal(PUZZLE_CATEGORIES.length, 7);
+  assert.equal(new Set(PUZZLES.map((puzzle) => puzzle.id)).size, 33);
   for (const category of PUZZLE_CATEGORIES) {
-    assert.equal(PUZZLES.filter((puzzle) => puzzle.category === category.id).length, 5, category.id);
+    assert.equal(PUZZLES.filter((puzzle) => puzzle.category === category.id).length, category.id === 'master' ? 3 : 5, category.id);
   }
   for (const puzzle of PUZZLES) {
     assert.equal(puzzle.solver, 'silver');
@@ -202,8 +217,8 @@ test('every authored line replays legally through the independent production-eng
   }
 });
 
-test('all twenty forced claims have exact minimal depth under independent AND/OR replay', () => {
-  assert.equal(forcedPuzzles.length, 20);
+test('all 23 forced claims have exact minimal depth under independent AND/OR replay', () => {
+  assert.equal(forcedPuzzles.length, 23);
   for (const puzzle of forcedPuzzles) {
     const exact = independentAnalysis(puzzle, puzzle.expectedMinimalMoves);
     assert.equal(exact.win, true, `${puzzle.id}: forced line refuted`);

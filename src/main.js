@@ -39,6 +39,9 @@ let piercingArmed = false;
 let abilityMode = null;
 let deployDir = 'N';
 let animationView = null;
+let threeGame = null;
+let threeLoading = false;
+let desiredBoardView = '2d';
 let history = [];
 let positionCounts = new Map();
 let manualDraw = false;
@@ -367,6 +370,7 @@ function renderBoard() {
   }
   board.replaceChildren(fragment);
   renderLaser(laser);
+  threeGame?.update({ state: viewState, classes: viewState.classes, selected: animationView ? null : selected, actions, laser, action });
 }
 
 function renderSelection() {
@@ -936,8 +940,48 @@ function onBoardKeyDown(event) {
   $(`.board-cell[data-index="${toIndex(nr, nc)}"]`)?.focus();
 }
 
+async function setBoardView(view) {
+  desiredBoardView = view;
+  if (view === '3d' && !threeGame && !threeLoading) {
+    threeLoading = true;
+    $('#threeStatus').textContent = 'Загрузка 3D…';
+    try {
+      const { KhetThreeGame } = await import('./khet/three-game.js');
+      const instance = new KhetThreeGame($('#threeMount'), {
+        reducedMotion,
+        onSquare: (at) => $(`#board .board-cell[data-index="${at}"]`)?.click(),
+        onStatus: (message) => { $('#threeStatus').textContent = message; },
+      });
+      instance.init();
+      threeGame = instance;
+    } catch (error) {
+      console.warn('3D unavailable', error);
+      $('#threeStatus').textContent = '3D недоступен · используется 2D';
+      view = '2d';
+      desiredBoardView = '2d';
+    } finally {
+      threeLoading = false;
+    }
+  } else if (view === '3d' && !threeGame) return;
+  const enabled = desiredBoardView === '3d' && view === '3d' && !!threeGame;
+  $('#boardWrap').classList.toggle('has-three', enabled);
+  $('#threeMount').setAttribute('aria-hidden', String(!enabled));
+  $('#board').setAttribute('aria-hidden', String(enabled));
+  $('#view2d').setAttribute('aria-pressed', String(!enabled));
+  $('#view3d').setAttribute('aria-pressed', String(enabled));
+  $('#cameraView').disabled = !enabled;
+  threeGame?.setEnabled(enabled);
+  if (!enabled && !$('#threeStatus').textContent.includes('недоступен')) $('#threeStatus').textContent = '2D · доступна клавиатура';
+  if (enabled) $('#threeStatus').textContent = '3D · перетащи для вращения';
+  refresh();
+}
+
 function bindEvents() {
   $('#board').addEventListener('click', onBoardClick);
+  $('#view2d').addEventListener('click', () => setBoardView('2d'));
+  $('#view3d').addEventListener('click', () => setBoardView('3d'));
+  $('#cameraView').addEventListener('change', (event) => threeGame?.setView(event.target.value));
+  window.addEventListener('khet-three-fallback', () => setBoardView('2d'));
   $('#board').addEventListener('keydown', onBoardKeyDown);
   $('#rotateLeft').addEventListener('click', () => rotateSelected(-1));
   $('#rotateRight').addEventListener('click', () => rotateSelected(1));
@@ -973,6 +1017,8 @@ window.KhetGame = {
   getState: () => cloneState(state, true),
   getMode: () => ({ mode, humanSide, aiSide, busy, selected, abilityMode, piercingArmed }),
   getHistory: () => history.map((entry) => ({ ...entry })),
+  getThreeStatus: () => threeGame?.getStatus() || null,
+  projectSquare: (at) => threeGame?.projectSquare(at) || null,
 };
 
 bindEvents();

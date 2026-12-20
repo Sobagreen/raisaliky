@@ -95,7 +95,7 @@ function solverMoves() {
 }
 
 function canInteract() {
-  return mode === 'solve' && !busy && !failed && !autoPlaying && !defenseSolved && !state.winner && state.current === puzzle.solver;
+  return mode === 'solve' && !busy && !failed && !autoPlaying && !defenseSolved && !state.winner;
 }
 
 function setStatus(kind, title, text) {
@@ -123,9 +123,8 @@ function setDefaultStatus() {
     setStatus('', 'Постройте длинный луч', `Нужен один ход и ${puzzle.expectedReflections} отражений до фараона. После действия сфинкс стреляет автоматически.`);
     return;
   }
-  setStatus('', left === puzzle.maxSolverMoves ? 'Ваш ход' : 'Позиция сохранена', state.current === puzzle.solver
-    ? `Ходит серебро. До лимита: ${left} ${plural(left, ['ход', 'хода', 'ходов'])}. После действия сфинкс стреляет автоматически.`
-    : 'Ходит соперник. Решатель выбирает защиту после проверки позиции.');
+  setStatus('', `Ваш ход · ${ownerName(state.current).toLowerCase()}`,
+    `Соло-режим: все полуходы делаете вы. Сейчас ходит ${ownerName(state.current).toLowerCase()}; до лимита серебра: ${left} ${plural(left, ['ход', 'хода', 'ходов'])}. После каждого действия сфинкс стреляет автоматически.`);
 }
 
 function setAnalysis(text, kind = '') {
@@ -369,8 +368,10 @@ function renderBoard() {
     const target = actionTarget(action);
     if (target !== null && !targets.has(target)) targets.set(target, action);
   }
-  const hintAction = hintLevel >= 3 && history.length === 0 && mode === 'solve'
-    ? hydratePuzzleAction(puzzle.solution[0])
+  // The authored line is not necessarily legal after a different defense.
+  const onAuthoredLine = history.every((entry, index) => puzzle.solution[index] && sameAction(entry.action, hydratePuzzleAction(puzzle.solution[index])));
+  const hintAction = hintLevel >= 3 && mode === 'solve' && onAuthoredLine && puzzle.solution[history.length]
+    ? hydratePuzzleAction(puzzle.solution[history.length])
     : null;
   const lastAction = state.lastAction;
   const laser = state.lastLaser;
@@ -426,7 +427,7 @@ function renderBoard() {
 
   $('#puzzleTurnLabel').textContent = state.winner ? 'ПАРТИЯ ЗАВЕРШЕНА' : busy ? 'АНАЛИЗ ПОЗИЦИИ' : mode === 'playback' ? `РАЗБОР · ${ownerLabel(state.current)}` : `ХОД ${ownerLabel(state.current)}`;
   $('#puzzlePlyLabel').textContent = `PLY ${String(state.ply).padStart(2, '0')}`;
-  $('#puzzleModeLabel').textContent = mode === 'playback' ? 'РЕЖИМ: РАЗБОР' : 'РЕЖИМ: РЕШАТЬ';
+  $('#puzzleModeLabel').textContent = mode === 'playback' ? 'РЕЖИМ: РАЗБОР' : 'СОЛО · ВСЕ ХОДЫ ВАШИ';
 }
 
 function renderSelection() {
@@ -438,7 +439,7 @@ function renderSelection() {
   if (!piece) {
     $('#puzzleSelectionIcon').textContent = '⌖';
     $('#puzzleSelectionName').textContent = 'Фигура не выбрана';
-    $('#puzzleSelectionDescription').textContent = mode === 'playback' ? 'Режим просмотра: доска показывает авторский главный вариант.' : 'Нажмите на фигуру серебра, затем на подсвеченную клетку или кнопку поворота.';
+    $('#puzzleSelectionDescription').textContent = mode === 'playback' ? 'Режим просмотра: доска показывает авторский главный вариант.' : `Нажмите на фигуру ${ownerName(state.current).toLowerCase()}, затем на подсвеченную клетку или кнопку поворота.`;
     $('#puzzleDirection').textContent = '—';
   } else {
     $('#puzzleSelectionIcon').textContent = TYPE_BADGES[piece.type] || '?';
@@ -538,7 +539,7 @@ function sameAction(a, b) {
 
 function handleTerminal() {
   const reflections = state.lastLaser?.reflections.length || 0;
-  const won = state.winner === puzzle.solver;
+  const won = state.winner === puzzle.solver && (puzzle.goalType === 'defense' || state.lastLaser?.shooter === puzzle.solver);
   if (mode === 'playback') {
     const valid = puzzle.goalType === 'forced'
       ? won
@@ -571,15 +572,17 @@ function handleTerminal() {
   failed = true;
   if (won && !enoughReflections) {
     setStatus('error', 'Неверная трасса', `Фараон поражён, но в финальном луче ${reflections} вместо требуемых ${puzzle.expectedReflections} отражений. Отмените ход.`);
+  } else if (state.winner === puzzle.solver && state.lastLaser?.shooter !== puzzle.solver) {
+    setStatus('error', 'Самопоражение красных', 'Здесь требуется мат лазером серебра: самопоражение красных не засчитывается. Отмените ход и проверьте трассу.');
   } else if (state.winReason === 'self' && state.winner !== puzzle.solver) {
-    setStatus('error', 'Дружественный огонь', 'Ваш лазер поразил собственного фараона. Отмените ход и проверьте трассу.');
+    setStatus('error', 'Дружественный огонь', 'Лазер серебра поразил собственного фараона. Отмените ход и проверьте трассу.');
   } else {
     setStatus('error', 'Фараон серебра поражён', 'Эта линия проигрывает. Отмените ход или откройте авторский разбор.');
   }
 }
 
 function commitAction(action, { automatic = false } = {}) {
-  const token = ++runSerial;
+  runSerial++;
   cancelWorker();
   clearTimeout(autoTimer);
   busy = true;
@@ -652,61 +655,32 @@ function commitAction(action, { automatic = false } = {}) {
     return;
   }
 
-  const moves = solverMoves();
-  if (puzzle.goalType === 'reflection' || moves >= puzzle.maxSolverMoves) {
+  // Solo puzzle mode: every ply is entered by the player. In particular, do
+  // not ask the worker for a defense and do not schedule an automatic reply.
+  // Playback returned above and remains an explicit, optional demonstration.
+  if (puzzle.goalType === 'reflection') {
     busy = false;
     failed = true;
     autoPlaying = false;
     const reflections = applied.laser.reflections.length;
-    setStatus('error', puzzle.goalType === 'reflection' ? 'Комбинация не сработала' : 'Лимит ходов исчерпан', puzzle.goalType === 'reflection'
-      ? `Нужен мат ровно с ${puzzle.expectedReflections} отражениями в одном ходе; получено ${reflections}. Отмените ход и попробуйте другой маршрут.`
-      : `${puzzle.maxSolverMoves} действий серебра использованы без мата. Отмените ход или откройте разбор.`);
+    setStatus('error', 'Комбинация не сработала', `Нужен мат ровно с ${puzzle.expectedReflections} отражениями в одном ходе; получено ${reflections}. Отмените ход и попробуйте другой маршрут.`);
     render();
     return;
   }
 
-  if (state.current !== puzzle.solver) {
-    const remaining = puzzle.maxSolverMoves - moves;
-    setStatus('busy', 'Проверяю все защиты', `Ход ${actionNotation(action)} применён. Решатель проверяет каждый легальный ответ красных; осталось ${remaining} ${plural(remaining, ['ход', 'хода', 'ходов'])} серебра.`);
-    setAnalysis('Проверяется текущая позиция…');
+  const maxPlies = puzzle.maxSolverMoves * 2 - 1;
+  if (history.length >= maxPlies) {
+    busy = false;
+    failed = true;
+    autoPlaying = false;
+    setStatus('error', 'Лимит полуходов исчерпан', `${maxPlies} полуходов использованы без мата. Отмените последний ход и попробуйте другую линию.`);
     render();
-    requestAnalysis(state, remaining, 'exact', (result, error) => {
-      if (token !== runSerial) return;
-      busy = false;
-      if (error || !result || result.unknown) {
-        failed = true;
-        setStatus('error', 'Анализ прерван', error || 'Достигнут лимит перебора; позиция не считается проверенной. Отмените ход.');
-        setAnalysis('Текущая позиция не проверена.', 'error');
-        render();
-        return;
-      }
-      if (!result.win) {
-        failed = true;
-        const refutation = result.refutation?.[0];
-        setStatus('error', 'Мат больше не форсирован', `${refutation ? `Контрответ: ${actionNotation(refutation)}. ` : ''}Отмените ход и попробуйте другую линию.`);
-        setAnalysis(`Проигрышная линия · ${result.nodes} ${plural(result.nodes, ['узел', 'узла', 'узлов'])}.`, 'error');
-        render();
-        return;
-      }
-      const defense = result.line[0];
-      if (!defense) {
-        failed = true;
-        setStatus('error', 'Нет ответа решателя', 'Worker вернул неполный вариант. Отмените ход.');
-        render();
-        return;
-      }
-      setAnalysis(`✓ Мат сохранён · ${result.nodes} ${plural(result.nodes, ['узел', 'узла', 'узлов'])} · ${result.responses} ${plural(result.responses, ['ответ', 'ответа', 'ответов'])}.`, 'verified');
-      setStatus('busy', 'Ответ соперника', `Все защиты проигрывают. В главной линии решателя: ${actionNotation(defense)}.`);
-      render();
-      autoTimer = setTimeout(() => {
-        if (token === runSerial) commitAction(defense, { automatic: true });
-      }, reducedMotion ? 80 : 650);
-    });
     return;
   }
 
   busy = false;
   setDefaultStatus();
+  setAnalysis(`Соло-режим · ${history.length} ${plural(history.length, ['полуход', 'полухода', 'полуходов'])}. Все действия делаете вы; автоматических ответов соперника нет.`);
   render();
 }
 
@@ -760,17 +734,14 @@ function undo() {
   stopAuto();
   runSerial++;
   cancelWorker();
-  const last = history.pop();
-  if (mode === 'solve' && last.owner !== puzzle.solver && history.length && history.at(-1).owner === puzzle.solver) {
-    history.pop();
-  }
+  history.pop();
   state = history.length ? history.at(-1).after : initialState;
   selected = null;
   busy = false;
   failed = false;
   defenseSolved = false;
   setDefaultStatus();
-  setAnalysis(history.length ? 'Позиция изменена. Новый анализ начнётся после вашего хода.' : 'Вернулись к начальной позиции.');
+  setAnalysis(history.length ? 'Отменён один ваш полуход. Продолжайте в соло-режиме.' : 'Вернулись к начальной позиции.');
   render();
   if (!history.length && mode === 'solve') analyzeRoot();
 }
@@ -917,7 +888,7 @@ $('#puzzleFilters').addEventListener('click', (event) => {
 });
 window.addEventListener('beforeunload', () => { stopAuto(); cancelWorker(); });
 
-// Read-only hooks for browser verification; all moves still go through the UI.
+// Read-only hooks for browser verification; solo moves still go through the UI.
 window.KhetPuzzles = {
   getState: () => ({
     puzzleId: puzzle.id,
@@ -929,6 +900,7 @@ window.KhetPuzzles = {
     failed,
     defenseSolved,
     autoPlaying,
+    manualSolo: mode === 'solve',
     hintLevel,
     ply: state.ply,
     current: state.current,

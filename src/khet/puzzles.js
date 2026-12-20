@@ -1,5 +1,5 @@
 /**
- * 30 authored classic compositions — six categories, five studies each.
+ * 33 authored classic compositions in seven categories.
  * Every line is replayed through the production engine by tests/khet-puzzles.test.js.
  * No class abilities, temporary pieces, piercing shots or mixed-owner swaps are allowed.
  */
@@ -39,6 +39,12 @@ export const PUZZLE_CATEGORIES = [
     "label": "Механика классики",
     "short": "Механика",
     "description": "Отдельные этюды на дружественный обмен, фронт Анубиса, сфинкса и запретные зоны."
+  },
+  {
+    "id": "master",
+    "label": "Мастер · мат в 4",
+    "short": "Мат в 4",
+    "description": "Форсированный мат ровно за четыре действия серебра; проверяются все легальные защиты."
   }
 ];
 
@@ -3915,6 +3921,435 @@ export const PUZZLES = [
       "Серебро: E3 ↺. Фараон красных поражён Отражений: 1."
     ],
     "idea": "Серебро может входить только на свои анкх-клетки, красные — только на свои глаза Хора. В решении используется легальный вход серебра в собственную ограниченную зону."
+  },
+  {
+    "id": "master-7401-0",
+    "title": "Два скарабея",
+    "category": "master",
+    "categoryLabel": "Мастер · мат в 4",
+    "goalType": "forced",
+    "difficulty": 5,
+    "solver": "silver",
+    "current": "silver",
+    "maxSolverMoves": 4,
+    "expectedMinimalMoves": 4,
+    "expectedRootWinningActions": 1,
+    "expectedThreats": null,
+    "expectedReflections": null,
+    "reflectionPath": "",
+    "initialThreats": null,
+    "expectedSafeActions": null,
+    "mechanic": null,
+    "sacrificed": null,
+    "goal": "Форсированный мат ровно в 4 действия серебра. Каждый легальный ответ красных включён в проверку; после каждого полухода сфинкс обязательно стреляет.",
+    "shortGoal": "Мат в 4 · все защиты проверены",
+    "pieces": [
+      {
+        "square": "J1",
+        "owner": "silver",
+        "type": "sphinx",
+        "dir": "N"
+      },
+      {
+        "square": "A8",
+        "owner": "red",
+        "type": "sphinx",
+        "dir": "E"
+      },
+      {
+        "square": "D3",
+        "owner": "silver",
+        "type": "pharaoh",
+        "dir": "S"
+      },
+      {
+        "square": "F3",
+        "owner": "red",
+        "type": "pharaoh",
+        "dir": "S"
+      },
+      {
+        "square": "I7",
+        "owner": "silver",
+        "type": "scarab",
+        "dir": "S"
+      },
+      {
+        "square": "G5",
+        "owner": "silver",
+        "type": "scarab",
+        "dir": "E"
+      },
+      {
+        "square": "D2",
+        "owner": "silver",
+        "type": "pyramid",
+        "dir": "E"
+      },
+      {
+        "square": "G3",
+        "owner": "red",
+        "type": "anubis",
+        "dir": "W"
+      },
+      {
+        "square": "A7",
+        "owner": "red",
+        "type": "scarab",
+        "dir": "S"
+      }
+    ],
+    "solution": [
+      {
+        "kind": "move",
+        "from": "I7",
+        "to": "J6"
+      },
+      {
+        "kind": "move",
+        "from": "F3",
+        "to": "E3"
+      },
+      {
+        "kind": "move",
+        "from": "J6",
+        "to": "J5"
+      },
+      {
+        "kind": "move",
+        "from": "E3",
+        "to": "E2"
+      },
+      {
+        "kind": "move",
+        "from": "G5",
+        "to": "F5"
+      },
+      {
+        "kind": "move",
+        "from": "E2",
+        "to": "E3"
+      },
+      {
+        "kind": "move",
+        "from": "F5",
+        "to": "E5"
+      }
+    ],
+    "notation": [
+      "I7 → J6",
+      "F3 → E3",
+      "J6 → J5",
+      "E3 → E2",
+      "G5 → F5",
+      "E2 → E3",
+      "F5 → E5"
+    ],
+    "hints": [
+      "Сначала проследите обязательный луч после каждого полухода и найдите фигуры, которые могут открыть путь к фараону.",
+      "Ищите первый ход, который сохраняет выигрыш против любого легального ответа красных, а не только против приведённого главного варианта.",
+      "Один главный вариант: I7 → J6 · F3 → E3 · J6 → J5 · E3 → E2 · G5 → F5 · E2 → E3 · F5 → E5. Красные могут выбрать и другие защиты."
+    ],
+    "steps": [
+      "Серебро: I7 → J6. Луч ушёл за пределы поля Отражений: 1.",
+      "Красные: F3 → E3. Луч ушёл за пределы поля",
+      "Серебро: J6 → J5. Уничтожено: 1 · G3 Отражений: 2.",
+      "Красные: E3 → E2. Луч ушёл за пределы поля",
+      "Серебро: G5 → F5. Луч ушёл за пределы поля Отражений: 2.",
+      "Красные: E2 → E3. Луч ушёл за пределы поля",
+      "Серебро: F5 → E5. Фараон красных поражён Отражений: 2."
+    ],
+    "idea": "Мат за четыре действия подтверждён перебором всех защит и независимой проверкой отсутствия форсированного мата за три. Авторская линия показывает только один из возможных ответов красных."
+  },
+  {
+    "id": "master-7401-1",
+    "title": "Зеркало на краю",
+    "category": "master",
+    "categoryLabel": "Мастер · мат в 4",
+    "goalType": "forced",
+    "difficulty": 5,
+    "solver": "silver",
+    "current": "silver",
+    "maxSolverMoves": 4,
+    "expectedMinimalMoves": 4,
+    "expectedRootWinningActions": 2,
+    "expectedThreats": null,
+    "expectedReflections": null,
+    "reflectionPath": "",
+    "initialThreats": null,
+    "expectedSafeActions": null,
+    "mechanic": null,
+    "sacrificed": null,
+    "goal": "Форсированный мат ровно в 4 действия серебра. Каждый легальный ответ красных включён в проверку; после каждого полухода сфинкс обязательно стреляет.",
+    "shortGoal": "Мат в 4 · все защиты проверены",
+    "pieces": [
+      {
+        "square": "J1",
+        "owner": "silver",
+        "type": "sphinx",
+        "dir": "W"
+      },
+      {
+        "square": "A8",
+        "owner": "red",
+        "type": "sphinx",
+        "dir": "E"
+      },
+      {
+        "square": "H3",
+        "owner": "silver",
+        "type": "pharaoh",
+        "dir": "W"
+      },
+      {
+        "square": "I8",
+        "owner": "red",
+        "type": "pharaoh",
+        "dir": "S"
+      },
+      {
+        "square": "J8",
+        "owner": "silver",
+        "type": "pyramid",
+        "dir": "E"
+      },
+      {
+        "square": "H7",
+        "owner": "silver",
+        "type": "pyramid",
+        "dir": "E"
+      },
+      {
+        "square": "C4",
+        "owner": "silver",
+        "type": "pyramid",
+        "dir": "N"
+      },
+      {
+        "square": "C8",
+        "owner": "silver",
+        "type": "scarab",
+        "dir": "W"
+      },
+      {
+        "square": "F2",
+        "owner": "red",
+        "type": "pyramid",
+        "dir": "N"
+      },
+      {
+        "square": "H8",
+        "owner": "red",
+        "type": "pyramid",
+        "dir": "E"
+      },
+      {
+        "square": "H2",
+        "owner": "red",
+        "type": "pyramid",
+        "dir": "W"
+      }
+    ],
+    "solution": [
+      {
+        "kind": "rotate",
+        "at": "J1",
+        "side": 1
+      },
+      {
+        "kind": "move",
+        "from": "I8",
+        "to": "I7"
+      },
+      {
+        "kind": "move",
+        "from": "H7",
+        "to": "I6"
+      },
+      {
+        "kind": "rotate",
+        "at": "A8",
+        "side": 1
+      },
+      {
+        "kind": "rotate",
+        "at": "I6",
+        "side": 1
+      },
+      {
+        "kind": "move",
+        "from": "F2",
+        "to": "F3"
+      },
+      {
+        "kind": "move",
+        "from": "I6",
+        "to": "J7"
+      }
+    ],
+    "notation": [
+      "J1 ↻",
+      "I8 → I7",
+      "H7 → I6",
+      "A8 ↻",
+      "I6 ↻",
+      "F2 → F3",
+      "I6 → J7"
+    ],
+    "hints": [
+      "Сначала проследите обязательный луч после каждого полухода и найдите фигуры, которые могут открыть путь к фараону.",
+      "Ищите первый ход, который сохраняет выигрыш против любого легального ответа красных, а не только против приведённого главного варианта.",
+      "Один главный вариант: J1 ↻ · I8 → I7 · H7 → I6 · A8 ↻ · I6 ↻ · F2 → F3 · I6 → J7. Красные могут выбрать и другие защиты."
+    ],
+    "steps": [
+      "Серебро: J1 ↻. Луч ушёл за пределы поля Отражений: 1.",
+      "Красные: I8 → I7. Луч ушёл за пределы поля Отражений: 1.",
+      "Серебро: H7 → I6. Луч ушёл за пределы поля Отражений: 1.",
+      "Красные: A8 ↻. Луч ушёл за пределы поля",
+      "Серебро: I6 ↻. Луч ушёл за пределы поля Отражений: 1.",
+      "Красные: F2 → F3. Луч ушёл за пределы поля",
+      "Серебро: I6 → J7. Фараон красных поражён Отражений: 1."
+    ],
+    "idea": "Мат за четыре действия подтверждён перебором всех защит и независимой проверкой отсутствия форсированного мата за три. Авторская линия показывает только один из возможных ответов красных."
+  },
+  {
+    "id": "master-7401-2",
+    "title": "Замок у фараона",
+    "category": "master",
+    "categoryLabel": "Мастер · мат в 4",
+    "goalType": "forced",
+    "difficulty": 5,
+    "solver": "silver",
+    "current": "silver",
+    "maxSolverMoves": 4,
+    "expectedMinimalMoves": 4,
+    "expectedRootWinningActions": 2,
+    "expectedThreats": null,
+    "expectedReflections": null,
+    "reflectionPath": "",
+    "initialThreats": null,
+    "expectedSafeActions": null,
+    "mechanic": null,
+    "sacrificed": null,
+    "goal": "Форсированный мат ровно в 4 действия серебра. Каждый легальный ответ красных включён в проверку; после каждого полухода сфинкс обязательно стреляет.",
+    "shortGoal": "Мат в 4 · все защиты проверены",
+    "pieces": [
+      {
+        "square": "J1",
+        "owner": "silver",
+        "type": "sphinx",
+        "dir": "W"
+      },
+      {
+        "square": "A8",
+        "owner": "red",
+        "type": "sphinx",
+        "dir": "E"
+      },
+      {
+        "square": "B2",
+        "owner": "silver",
+        "type": "pharaoh",
+        "dir": "E"
+      },
+      {
+        "square": "D2",
+        "owner": "red",
+        "type": "pharaoh",
+        "dir": "E"
+      },
+      {
+        "square": "J3",
+        "owner": "silver",
+        "type": "pyramid",
+        "dir": "E"
+      },
+      {
+        "square": "E1",
+        "owner": "silver",
+        "type": "pyramid",
+        "dir": "E"
+      },
+      {
+        "square": "C6",
+        "owner": "silver",
+        "type": "anubis",
+        "dir": "E"
+      },
+      {
+        "square": "B4",
+        "owner": "red",
+        "type": "anubis",
+        "dir": "W"
+      },
+      {
+        "square": "I4",
+        "owner": "red",
+        "type": "pyramid",
+        "dir": "W"
+      }
+    ],
+    "solution": [
+      {
+        "kind": "rotate",
+        "at": "J1",
+        "side": 1
+      },
+      {
+        "kind": "move",
+        "from": "D2",
+        "to": "E2"
+      },
+      {
+        "kind": "rotate",
+        "at": "J3",
+        "side": 1
+      },
+      {
+        "kind": "move",
+        "from": "E2",
+        "to": "D1"
+      },
+      {
+        "kind": "move",
+        "from": "E1",
+        "to": "D2"
+      },
+      {
+        "kind": "move",
+        "from": "D1",
+        "to": "E2"
+      },
+      {
+        "kind": "move",
+        "from": "D2",
+        "to": "E3"
+      }
+    ],
+    "notation": [
+      "J1 ↻",
+      "D2 → E2",
+      "J3 ↻",
+      "E2 → D1",
+      "E1 → D2",
+      "D1 → E2",
+      "D2 → E3"
+    ],
+    "hints": [
+      "Сначала проследите обязательный луч после каждого полухода и найдите фигуры, которые могут открыть путь к фараону.",
+      "Ищите первый ход, который сохраняет выигрыш против любого легального ответа красных, а не только против приведённого главного варианта.",
+      "Один главный вариант: J1 ↻ · D2 → E2 · J3 ↻ · E2 → D1 · E1 → D2 · D1 → E2 · D2 → E3. Красные могут выбрать и другие защиты."
+    ],
+    "steps": [
+      "Серебро: J1 ↻. Луч ушёл за пределы поля Отражений: 1.",
+      "Красные: D2 → E2. Луч ушёл за пределы поля",
+      "Серебро: J3 ↻. Луч ушёл за пределы поля Отражений: 1.",
+      "Красные: E2 → D1. Луч ушёл за пределы поля",
+      "Серебро: E1 → D2. Луч ушёл за пределы поля Отражений: 1.",
+      "Красные: D1 → E2. Луч ушёл за пределы поля",
+      "Серебро: D2 → E3. Фараон красных поражён Отражений: 2."
+    ],
+    "idea": "Мат за четыре действия подтверждён перебором всех защит и независимой проверкой отсутствия форсированного мата за три. Авторская линия показывает только один из возможных ответов красных."
   }
 ];
 

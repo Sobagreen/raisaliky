@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#07110f" />
-    <meta name="description" content="Khet Puzzle Lab — 30 классических этюдов в шести категориях: форсированный мат, жертвы, длинные отражения, единственная защита, двойные угрозы и механика." />
+    <meta name="description" content="Khet Puzzle Lab — 33 классических этюда в семи категориях: форсированный мат, жертвы, длинные отражения, единственная защита, двойные угрозы и механика." />
     <title>Khet — Puzzle Lab</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307110f'/%3E%3Cpath d='M12 32h40M32 12v40' stroke='%23b7f36b' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='7' fill='%23b7f36b'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/src/style.css" />
@@ -35,10 +35,10 @@
         <div>
           <span class="eyebrow">CLASSIC COMPOSITIONS / БЕЗ КЛАССОВЫХ СПОСОБНОСТЕЙ</span>
           <h1>Задачи за гранью очевидного</h1>
-          <p>Тридцать новых композиций: форсированный мат, жертвы, длинные маршруты, единственная защита, двойные угрозы и разбор механики. Только легальные классические действия — без зверей, способностей и пробивных выстрелов.</p>
+          <p>Классические композиции и особенно сложные многоходовые этюды. В соло-режиме все полуходы делаете вы — без автоматических ответов соперника. Только легальные классические действия, без способностей и пробивных выстрелов.</p>
         </div>
         <div class="puzzles-hero__badges" aria-label="Сводка раздела">
-          <span><b>30</b> этюдов</span>
+          <span><b>33</b> этюда</span>
           <span><b>06</b> категорий</span>
           <span><b>05</b> в каждой</span>
         </div>
@@ -46,12 +46,12 @@
 
       <div class="puzzles-layout">
         <aside class="panel puzzle-library" aria-labelledby="libraryTitle">
-          <div class="panel-heading"><span class="eyebrow">БИБЛИОТЕКА</span><span class="tiny-label">30 / 6</span></div>
+          <div class="panel-heading"><span class="eyebrow">БИБЛИОТЕКА</span><span class="tiny-label">33 / 7</span></div>
           <h2 id="libraryTitle">Выберите этюд</h2>
           <div id="puzzleFilters" class="puzzle-filters" role="group" aria-label="Фильтр задач"></div>
           <div id="puzzleList" class="puzzle-list"></div>
           <div class="puzzle-progress">
-            <div><span>РЕШЕНО</span><b id="puzzleProgressText">0 / 30</b></div>
+            <div><span>РЕШЕНО</span><b id="puzzleProgressText">0 / 33</b></div>
             <div class="puzzle-progress__track"><div id="puzzleProgressBar"></div></div>
             <small>Прогресс хранится только в этом браузере.</small>
           </div>
@@ -61,7 +61,7 @@
           <header class="panel puzzle-workspace__header">
             <div class="puzzle-workspace__title"><div><span id="puzzleCategory" class="eyebrow"></span><h2 id="puzzleTitle"></h2></div><span id="puzzleDifficulty" class="puzzle-difficulty"></span></div>
             <p id="puzzleGoal"></p>
-            <div class="puzzle-meta"><span>КЛАССИКА</span><span>БЕЗ СПОСОБНОСТЕЙ</span><span id="puzzleModeLabel">РЕЖИМ: РЕШАТЬ</span></div>
+            <div class="puzzle-meta"><span>КЛАССИКА</span><span>БЕЗ СПОСОБНОСТЕЙ</span><span id="puzzleModeLabel">СОЛО · ВСЕ ХОДЫ ВАШИ</span></div>
           </header>
 
           <div class="puzzle-board-heading"><div><span class="eyebrow">ГЕОМЕТРИЧЕСКИЙ РЕЖИМ / A—J · 1—8</span><h2>Поле композиции</h2></div><span id="puzzleTurnLabel" class="tiny-label">ХОД СЕРЕБРА</span></div>
@@ -74,11 +74,11 @@
           <div class="puzzle-board-footer"><span>SVG: cyan = отражение · щит = фронт Анубиса · красный штрих = уязвимая сторона · стрелка = направление</span><span id="puzzlePlyLabel">PLY 00</span></div>
 
           <div class="panel puzzle-selection">
-            <div class="puzzle-selection__copy"><span id="puzzleSelectionIcon" class="puzzle-selection__icon">⌖</span><div><span class="eyebrow">ВЫБРАННЫЙ ОБЪЕКТ</span><h3 id="puzzleSelectionName">Фигура не выбрана</h3><p id="puzzleSelectionDescription">Нажмите на фигуру серебра, затем на подсвеченную клетку или кнопку поворота.</p></div></div>
+            <div class="puzzle-selection__copy"><span id="puzzleSelectionIcon" class="puzzle-selection__icon">⌖</span><div><span class="eyebrow">ВЫБРАННЫЙ ОБЪЕКТ</span><h3 id="puzzleSelectionName">Фигура не выбрана</h3><p id="puzzleSelectionDescription">Нажмите на фигуру стороны, которая сейчас ходит, затем на подсвеченную клетку или кнопку поворота.</p></div></div>
             <div class="puzzle-rotate-controls"><span id="puzzleDirection">—</span><button id="puzzleRotateLeft" class="square-button" type="button" disabled aria-label="Повернуть против часовой стрелки">↺</button><button id="puzzleRotateRight" class="square-button" type="button" disabled aria-label="Повернуть по часовой стрелке">↻</button><button id="puzzleCancelSelection" class="text-button" type="button" disabled>Сброс</button></div>
           </div>
 
-          <div id="puzzleStatus" class="puzzle-status" role="status" aria-live="polite"><span id="puzzleStatusIcon">⌁</span><div><b id="puzzleStatusTitle">Ваш ход</b><p id="puzzleStatusText">Серебро начинает. После каждого действия сфинкс автоматически стреляет.</p></div></div>
+          <div id="puzzleStatus" class="puzzle-status" role="status" aria-live="polite"><span id="puzzleStatusIcon">⌁</span><div><b id="puzzleStatusTitle">Ваш ход</b><p id="puzzleStatusText">Соло-режим: все полуходы делаете вы. После каждого действия сфинкс автоматически стреляет.</p></div></div>
           <div class="puzzle-controls">
             <button id="puzzleHintButton" class="secondary-button" type="button">Подсказка <span id="puzzleHintCount">0/3</span></button>
             <button id="puzzleUndoButton" class="secondary-button" type="button" disabled>Отменить</button>
@@ -113,9 +113,10 @@
           <details class="panel puzzle-help">
             <summary>Нотация и правила режима</summary>
             <div class="puzzle-help__body">
-              <p><b>Цель:</b> зависит от категории и всегда написана над доской. В матовых этюдах нужно поразить фараона соперника обязательным лазером; дружественный огонь тоже проигрывает.</p>
+              <p><b>Соло-режим:</b> вы самостоятельно делаете каждый полуход за обе стороны; автоматических ответов соперника нет. Цель зависит от категории и написана над доской. В матовых этюдах финальный лазер серебра должен поразить красного фараона.</p>
+              <p><b>Разбор:</b> кнопки «Ход разбора» и «Авто разбор» — отдельный необязательный просмотр авторской линии, а не режим решения.</p>
               <dl><div><dt>→</dt><dd>перемещение на соседнюю клетку</dd></div><div><dt>⇄</dt><dd>обмен скарабея только с соседней своей пирамидой или Анубисом</dd></div><div><dt>↺ / ↻</dt><dd>поворот на 90° против/по часовой</dd></div><div><dt>A—J, 1—8</dt><dd>колонка и ряд клетки</dd></div></dl>
-              <p><b>Мат и жертва:</b> ровно три действия серебра; между ними решатель перебирает все легальные ответы красных. В категории жертвы главная линия начинается с реальной потери своей фигуры.</p>
+              <p><b>Мат и жертва:</b> авторская проверка перебирает все легальные ответы красных, но во время решения вы сами выбираете каждый полуход. В категории жертвы главная линия начинается с реальной потери своей фигуры.</p>
               <p><b>Двойная угроза:</b> мат в 2 после создания двух немедленных угроз. <b>Защита:</b> один безопасный ход без мата в 1 у красных; собственный выигрыш не засчитывается.</p>
               <p><b>Отражения:</b> один ход и точное число отражений; это не форсированный мат. <b>Механика:</b> дружественный обмен, фронт Анубиса, сфинкс и ограниченные зоны.</p>
               <p>Способности, эхо-зеркала, статусы и пробивной лазер отключены. Запретные зоны и обычные правила Khet сохранены. Обмен фигурами разных владельцев запрещён.</p>

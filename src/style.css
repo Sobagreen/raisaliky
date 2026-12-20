@@ -461,3 +461,16 @@ select { width: 100%; padding: 10px; border: 1px solid var(--stroke-bright); bor
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
+
+/* Three-dimensional board is an optional presentation over the authoritative,
+   keyboard-accessible two-dimensional board. */
+.board-view-controls { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0 2px 9px; color:var(--muted); font:9px var(--mono); }
+.board-view-controls button[aria-pressed="true"] { color:var(--lime); border-color:var(--lime); }
+.board-view-controls select { max-width:160px; padding:5px; color:var(--muted-bright); background:#10241b; border:1px solid var(--stroke-bright); border-radius:4px; font:10px var(--mono); }
+.board-view-controls span { margin-left:auto; }
+.three-mount { display:none; position:absolute; z-index:7; inset:11px; overflow:hidden; background:#06110e; touch-action:none; }
+.three-mount.is-visible { display:block; }
+.three-mount canvas { display:block; width:100%; height:100%; touch-action:none; }
+.board-wrap.has-three .khet-board { visibility:hidden; }
+.board-wrap.has-three .laser-layer { visibility:hidden; }
+@media (max-width: 700px) { .three-mount { inset:6px; } .board-view-controls span { width:100%; margin-left:0; } }

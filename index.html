@@ -86,9 +86,11 @@
 
           <section class="board-column" aria-label="Игровое поле Khet">
             <div class="board-heading"><div><span class="eyebrow">ТАКТИЧЕСКОЕ ПОЛЕ / A—J · 1—8</span><h2>Зеркальный контур</h2></div><div class="board-heading__right"><span class="live-dot"></span><span id="boardModeLabel">ИИ · ГЛУБИНА 4</span></div></div>
+            <div class="board-view-controls" aria-label="Режим отображения"><button id="view2d" class="text-button" type="button" aria-pressed="true">2D</button><button id="view3d" class="text-button" type="button" aria-pressed="false">3D</button><label for="cameraView">Камера</label><select id="cameraView" disabled><option value="perspective">Перспектива</option><option value="top">Сверху</option><option value="silver">Со стороны серебра</option></select><span id="threeStatus" role="status">2D · доступна клавиатура</span></div>
             <div id="boardWrap" class="board-wrap">
               <div class="board-corner board-corner--tl"></div><div class="board-corner board-corner--tr"></div><div class="board-corner board-corner--bl"></div><div class="board-corner board-corner--br"></div>
               <div id="board" class="khet-board" role="grid" aria-label="Поле 10 на 8. Выбери свою фигуру, затем клетку или поворот." tabindex="0"></div>
+              <div id="threeMount" class="three-mount" aria-hidden="true"></div>
               <svg id="laserLayer" class="laser-layer" viewBox="0 0 10 8" preserveAspectRatio="none" aria-hidden="true"></svg>
               <div id="boardToast" class="board-toast" role="status" aria-live="polite"></div>
             </div>

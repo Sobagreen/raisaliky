@@ -22,6 +22,12 @@ npm run simulate -- --help
 
 The Vite development and preview servers bind to `0.0.0.0` and allow Arena `.e2b.app` preview hosts.
 
+## Interactive 3D board
+
+The main board starts in accessible 2D mode. Select **3D** above the board for the interactive Three.js view: click a figure or highlighted cell to make the same engine-validated actions, drag to orbit, zoom, and choose a camera preset. Rotations and class abilities remain in the action dock. Animated GLB Pharaohs use the selected hero classes; the other pieces are procedural, and the displayed laser follows the engine's actual path. Select **2D** for keyboard navigation or if WebGL is unavailable. The Puzzle Lab remains a separate 2D board.
+
+The 11 browser assets are in `public/models/`. `scripts/export-hero-glb.py` rebuilds one from a native Blender scene by baking its multi-object NLA clips without saving changes to the `.blend`; run it using Blender's Python environment with the scene stem after `--`. Clips are sampled every five frames and grouped as Idle, Victory, Defeat and Special. Full native scenes and downloads retain their original animation data.
+
 ## Khet rules implemented
 
 - Classic Khet 2.0 arrangement: 13 pieces per side including the Sphinx; silver moves first.
@@ -36,7 +42,7 @@ This is a fan implementation, not an official ThinkFun/Innovention product. Onli
 
 ## Classic puzzle lab
 
-Open **`/puzzles.html`** or choose **ЗАДАЧИ** in the main menu. The lab contains **30 authored studies, exactly five in each of six categories**. Every study includes Russian goals, three staged hints, notation, step explanations and an idea/spoiler section. Only classic moves, 90° rotations, friendly Scarab swaps and the mandatory laser are allowed: class abilities, piercing shots, cooldowns, temporary mirrors, status effects and mixed-owner swaps are excluded.
+Open **`/puzzles.html`** or choose **ЗАДАЧИ** in the main menu. The lab contains **33 authored studies across seven categories** (five in each of the original six, plus three independently certified mate-in-four studies). Every study includes Russian goals, three staged hints, notation, step explanations and an idea/spoiler section. Only classic moves, 90° rotations, friendly Scarab swaps and the mandatory laser are allowed: class abilities, piercing shots, cooldowns, temporary mirrors, status effects and mixed-owner swaps are excluded.
 
 | Category | Count | Certified goal |
 |---|---:|---|
@@ -46,12 +52,13 @@ Open **`/puzzles.html`** or choose **ЗАДАЧИ** in the main menu. The lab co
 | Defense | 5 | Initially threatened, then exactly one safe action that leaves Red without an immediate win; mate is not required. |
 | Double threat | 5 | The root creates at least two immediate threats; every Red defense still allows an immediate Silver win, forcing mate in two. |
 | Classic mechanism | 5 | Forced mate in two or three demonstrating friendly swaps, frontal Anubis absorption, Sphinx tempo or restricted zones. |
+| Master | 3 | Exact mate in four Silver actions; shorter forced mates are refuted and every legal defense is considered. |
 
-The 20 forced claims are checked by an independent engine-only AND/OR replay, including exact minimal depth and shorter-depth refutation—not merely by agreement with the solver's principal variation. Reflection roots, defense uniqueness, sacrifices, double threats and illegal actions are also enumerated directly through `getBaseActions` + `applyAction`.
+The 23 forced claims are checked by an independent engine-only AND/OR replay, including exact minimal depth and shorter-depth refutation—not merely by agreement with the solver's principal variation. Reflection roots, defense uniqueness, sacrifices, double threats and illegal actions are also enumerated directly through `getBaseActions` + `applyAction`.
 
-The UI provides category filters, legal-target highlighting, undo/reset, automatic defender replies, step-through and pausable author-line playback, copyable notation, laser outcomes and local progress. Playback does **not** award solved credit. Resolution-independent SVG optics are derived from the engine's reflection tables; the puzzle page loads no animal models, portraits, PNGs, Blender files or `assets.js`.
+The UI provides category filters, legal-target highlighting, one-ply undo/reset, manual control of both sides, step-through and pausable author-line playback, copyable notation, laser outcomes and local progress. Playback does **not** award solved credit. In solo play the player enters both sides; solving a particular line is not itself a proof against every defense, which is checked separately by the solver and tests. Resolution-independent SVG optics are derived from the engine's reflection tables; the puzzle page loads no animal models, portraits, PNGs, Blender files or `assets.js`.
 
-The compositions live in `src/khet/puzzles.js`; the classic adapter and AND/OR search are in `src/khet/puzzle-engine.js`, with browser analysis in `src/khet/puzzle.worker.js`. A node-limit interruption is reported as **unknown**, never as a proven win or loss. On desktop the 30-study library scrolls inside its panel; on mobile it becomes a horizontal card strip so the board remains reachable.
+The compositions live in `src/khet/puzzles.js`; the classic adapter and AND/OR search are in `src/khet/puzzle-engine.js`, with browser analysis in `src/khet/puzzle.worker.js`. A node-limit interruption is reported as **unknown**, never as a proven win or loss. On desktop the 33-study library scrolls inside its panel; on mobile it becomes a horizontal card strip so the board remains reachable.
 
 ## Hero classes
 
@@ -228,13 +235,14 @@ The **Модели** dialog offers every `.blend`, PNG and both generators: [`bl
 - `scripts/simulate.js` — Node CLI parser and filesystem exports.
 - `src/khet/audio.js` — procedural music and effects.
 - `src/khet/assets.js` — bundled model/preview/download URLs and one real visual per class.
+- `src/khet/three-game.js`, `public/models/`, `scripts/export-hero-glb.py` — optional interactive WebGL presentation, baked hero assets and exporter.
 - `src/khet/piece-icons.js` — shared engine-derived SVG optics for the main game and Puzzle Lab.
 - `tests/` — Node test suites for rules, all classes, AI, SVG profiles, independent puzzle/defense replay, simulation/CLI, matchup generation and tournament ZIP exports.
 - `simulations/` — generated self-play logs, ignored by Git.
 - `archive/raisaliky-match3/` — previous Match‑3 source and images, still buildable.
 - `jungle_chess_output/`, `blender_jungle_chess.py`, `blender_class_heroes.py` — all 11 Blender deliverables and their generators.
 
-## Verification
+## Historical verification (before the 3D and solo-mode changes)
 
 - `npm test`: **56/56 passing**. This covers Classic rules, all ten classes, statuses, graveyard, cooldowns, AI, simulation/CLI, tournaments/ZIP, four SVG-optic suites and eight puzzle-certification suites. The puzzle tests independently replay every authored line, prove all 20 forced claims at exact minimal depth with shorter-depth refutation, enumerate reflection/defense roots, verify sacrifices and double threats, and reject abilities, piercing, mixed-owner swaps and illegal actions.
 - `npm run build`: successful production build, **62 modules**, for root Khet, Puzzle Lab/worker, graphical tournament/worker and archived Match‑3. JavaScript syntax checks and `git diff --check` also pass.
