@@ -14,8 +14,10 @@ import {
   createPuzzleState,
   getPuzzleActions,
   hydratePuzzleAction,
+  laserReflectionPath,
 } from './khet/puzzle-engine.js';
-import { PUZZLES, getPuzzleById } from './khet/puzzles.js';
+import { PUZZLES, PUZZLE_CATEGORIES, getPuzzleById } from './khet/puzzles.js';
+import { pieceIconSvg } from './khet/piece-icons.js';
 
 const $ = (selector) => document.querySelector(selector);
 const board = $('#puzzleBoard');
@@ -23,10 +25,6 @@ const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').ma
 const TYPE_BADGES = { pharaoh: 'F', anubis: 'A', pyramid: 'P', scarab: 'S', sphinx: 'X' };
 const DIR_NAMES = { N: 'север', E: 'восток', S: 'юг', W: 'запад' };
 const DIR_SHORT = { N: 'С', E: 'В', S: 'Ю', W: 'З' };
-const ROTATION = { N: 0, E: 90, S: 180, W: 270 };
-// Screen-space mirror physics: N/S reflect on \\, E/W on /. The arrow still
-// distinguishes opposite facings because pyramids have different vulnerable faces.
-const MIRROR_ANGLE = { N: 45, E: -45, S: 45, W: -45 };
 const STORAGE_KEY = 'khet-puzzle-lab-solved-v1';
 
 let puzzle = PUZZLES[0];
@@ -47,6 +45,8 @@ let requestSerial = 0;
 let worker = null;
 const pending = new Map();
 let solved = loadSolved();
+let rootDefenseActions = [];
+let defenseSolved = false;
 
 function loadSolved() {
   try {
@@ -95,7 +95,7 @@ function solverMoves() {
 }
 
 function canInteract() {
-  return mode === 'solve' && !busy && !failed && !autoPlaying && !state.winner && state.current === puzzle.solver;
+  return mode === 'solve' && !busy && !failed && !autoPlaying && !defenseSolved && !state.winner && state.current === puzzle.solver;
 }
 
 function setStatus(kind, title, text) {
@@ -110,7 +110,19 @@ function setDefaultStatus() {
     setStatus('', 'Режим разбора', 'Доска доступна только для просмотра. Используйте «Ход разбора» или вернитесь к решению через «Заново».');
     return;
   }
+  if (defenseSolved) {
+    setStatus('success', 'Защита найдена', 'После вашего действия у красных не осталось мата в один ход.');
+    return;
+  }
   const left = Math.max(0, puzzle.maxSolverMoves - solverMoves());
+  if (puzzle.goalType === 'defense') {
+    setStatus('', 'Найдите единственную защиту', `У красных есть немедленные угрозы. Сделайте один ход, после которого не останется мата в 1; собственный выигрыш не засчитывается.`);
+    return;
+  }
+  if (puzzle.goalType === 'reflection') {
+    setStatus('', 'Постройте длинный луч', `Нужен один ход и ${puzzle.expectedReflections} отражений до фараона. После действия сфинкс стреляет автоматически.`);
+    return;
+  }
   setStatus('', left === puzzle.maxSolverMoves ? 'Ваш ход' : 'Позиция сохранена', state.current === puzzle.solver
     ? `Ходит серебро. До лимита: ${left} ${plural(left, ['ход', 'хода', 'ходов'])}. После действия сфинкс стреляет автоматически.`
     : 'Ходит соперник. Решатель выбирает защиту после проверки позиции.');
@@ -172,31 +184,66 @@ function requestAnalysis(position, maxSolverMoves, analysisMode, callback) {
 
 function analyzeRoot() {
   cancelWorker();
+  rootDefenseActions = [];
+  defenseSolved = false;
   const token = runSerial;
-  setAnalysis('Решатель проверяет позицию и все легальные защиты…');
-  requestAnalysis(state, puzzle.maxSolverMoves, 'minimal', (result, error) => {
+  const rootMode = puzzle.goalType === 'defense' ? 'defense' : puzzle.goalType === 'reflection' ? 'reflection' : 'minimal';
+  setAnalysis(rootMode === 'defense' ? 'Считаю немедленные угрозы красных и все безопасные ответы…' : rootMode === 'reflection' ? 'Проверяю каждый первый ход и точную лазерную трассу…' : 'Решатель проверяет позицию и все легальные защиты…');
+  requestAnalysis(state, puzzle.maxSolverMoves, rootMode, (result, error) => {
     if (token !== runSerial) return;
     if (error || !result) {
       setAnalysis(`Ошибка анализа: ${error || 'нет ответа worker'}`, 'error');
+      return;
+    }
+    if (rootMode === 'defense') {
+      if (!result.win || result.safeActions?.length !== 1) {
+        setAnalysis(`Позиция не проходит проверку: угроз ${result.initialThreats || 0}, безопасных ходов ${result.safeActions?.length || 0}.`, 'error');
+        return;
+      }
+      rootDefenseActions = result.safeActions;
+      setAnalysis(`✓ Единственная защита подтверждена · немедленных угроз красных: ${result.initialThreats}. Мат здесь не требуется.`, 'verified');
+      return;
+    }
+    if (rootMode === 'reflection') {
+      const wins = result.wins || [];
+      const exact = wins.filter((win) => win.laser.reflections.length === puzzle.expectedReflections);
+      const path = exact[0] ? laserReflectionPath(exact[0].laser) : '';
+      if (wins.length !== 1 || exact.length !== 1 || path !== puzzle.reflectionPath) {
+        setAnalysis(`Позиция не проходит проверку: выигрышных ходов ${wins.length}, подходящих трасс ${exact.length}.`, 'error');
+        return;
+      }
+      setAnalysis(`✓ Единственный выигрышный ход · ${puzzle.expectedReflections} отражений · точная трасса подтверждена.`, 'verified');
       return;
     }
     if (result.status === 'unknown') {
       setAnalysis('Перебор достиг лимита. Позиция не выдается за проверенную.', 'error');
       return;
     }
-    if (result.status !== 'win') {
-      setAnalysis('Решатель не нашёл выигрыш в заявленный лимит.', 'error');
+    if (result.status !== 'win' || result.minimalMoves !== puzzle.expectedMinimalMoves) {
+      setAnalysis('Решатель не подтвердил заявленную глубину форсированного мата.', 'error');
       return;
     }
     const details = `${result.nodes} ${plural(result.nodes, ['узел', 'узла', 'узлов'])} · ${result.responses} ${plural(result.responses, ['проверенный ответ', 'проверенных ответа', 'проверенных ответов'])}`;
-    setAnalysis(puzzle.category === 'mate'
-      ? `✓ Форсированный мат в ${result.minimalMoves} · ${details}.`
-      : `✓ Решение за ${result.minimalMoves} ход · ${details}. Точная трасса проверена тестом.`, 'verified');
+    setAnalysis(`✓ Форсированный мат в ${result.minimalMoves} · ${details}. Все легальные защиты включены в проверку.`, 'verified');
   });
 }
 
 function visiblePuzzles() {
   return PUZZLES.filter((item) => filter === 'all' || item.category === filter);
+}
+
+function renderFilters() {
+  const container = $('#puzzleFilters');
+  container.replaceChildren();
+  for (const category of [{ id: 'all', short: 'Все' }, ...PUZZLE_CATEGORIES]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.filter = category.id;
+    button.textContent = category.short;
+    button.className = filter === category.id ? 'is-active' : '';
+    button.setAttribute('aria-pressed', String(filter === category.id));
+    container.append(button);
+  }
 }
 
 function renderLibrary() {
@@ -215,7 +262,7 @@ function renderLibrary() {
     number.textContent = `ЭТЮД ${String(PUZZLES.indexOf(item) + 1).padStart(2, '0')}`;
     const mark = document.createElement('span');
     mark.className = solved.has(item.id) ? 'puzzle-card__solved' : '';
-    mark.textContent = solved.has(item.id) ? '✓ РЕШЕНО' : item.category === 'mate' ? 'FORCED' : 'LASER';
+    mark.textContent = solved.has(item.id) ? '✓ РЕШЕНО' : item.goalType === 'defense' ? 'DEFENSE' : item.goalType === 'reflection' ? 'LASER' : item.category === 'mechanism' ? 'MECHANIC' : 'FORCED';
     top.append(number, mark);
     const title = document.createElement('strong');
     title.textContent = item.title;
@@ -276,16 +323,16 @@ function makeGeometricPiece(piece) {
   element.className = `puzzle-piece puzzle-piece--${piece.owner} puzzle-piece--${piece.type}`;
   element.dataset.pieceType = piece.type;
   element.dataset.owner = piece.owner;
-  element.style.setProperty('--rotation', `${ROTATION[piece.dir] || 0}deg`);
-  element.style.setProperty('--mirror-angle', `${MIRROR_ANGLE[piece.dir] || 0}deg`);
   const symbol = document.createElement('span');
   symbol.className = 'puzzle-piece__symbol';
   symbol.textContent = TYPE_BADGES[piece.type] || '?';
-  const mirror = document.createElement('span');
-  mirror.className = 'puzzle-piece__mirror';
+  // Puzzle Lab deliberately uses only geometric SVG optics: no portraits or
+  // animal models. Reflecting/vulnerable faces come from opticalProfile().
+  element.insertAdjacentHTML('beforeend', pieceIconSvg(piece, { className: 'puzzle-piece__optics' }));
   const direction = document.createElement('span');
   direction.className = 'puzzle-piece__dir';
-  element.append(symbol, mirror, direction);
+  direction.textContent = dirArrow(piece.dir);
+  element.append(symbol, direction);
   return element;
 }
 
@@ -477,28 +524,53 @@ function markSolved() {
   renderLibrary();
 }
 
+function defensePositionSafe(position) {
+  if (position.winner) return false;
+  const defender = position.current;
+  return !getPuzzleActions(position).some((action) => (
+    applyPuzzleAction(position, action).state.winner === defender
+  ));
+}
+
+function sameAction(a, b) {
+  return actionNotation(a) === actionNotation(b);
+}
+
 function handleTerminal() {
   const reflections = state.lastLaser?.reflections.length || 0;
   const won = state.winner === puzzle.solver;
   if (mode === 'playback') {
-    failed = !won;
-    if (won) {
-      setStatus('', 'Разбор завершён', `${actionNotation(state.lastAction)} · авторский вариант достиг цели. Прогресс засчитывается только при самостоятельном решении.`);
+    const valid = puzzle.goalType === 'forced'
+      ? won
+      : puzzle.goalType === 'reflection'
+        ? won && reflections === puzzle.expectedReflections
+        : false;
+    failed = !valid;
+    if (valid) {
+      setStatus('', 'Разбор завершён', `${actionNotation(state.lastAction)} · авторский вариант достиг заявленной цели. Прогресс засчитывается только при самостоятельном решении.`);
     } else {
-      setStatus('error', 'Ошибка авторской линии', 'Главный вариант завершился не в пользу серебра. Проверьте данные задачи.');
+      setStatus('error', 'Ошибка авторской линии', 'Главный вариант завершился не в пользу серебра или с неправильной трассой. Проверьте данные задачи.');
     }
     return;
   }
-  const enoughReflections = puzzle.category !== 'reflection' || reflections >= puzzle.minReflections;
+  if (puzzle.goalType === 'defense') {
+    failed = true;
+    setStatus('error', 'Это не защита', 'В этом этюде нужно предотвратить мат в 1, а не закончить партию собственным выигрышем. Отмените ход.');
+    return;
+  }
+  const enoughReflections = puzzle.goalType !== 'reflection' || reflections === puzzle.expectedReflections;
   if (won && enoughReflections) {
     failed = false;
     markSolved();
-    setStatus('success', 'Задача решена', `${actionNotation(state.lastAction)} · фараон соперника поражён${puzzle.category === 'reflection' ? ` после ${reflections} отражений` : ` за ${solverMoves()} ${plural(solverMoves(), ['ход', 'хода', 'ходов'])}`}. Прогресс сохранён в браузере.`);
+    const detail = puzzle.goalType === 'reflection'
+      ? `ровно ${reflections} отражений`
+      : `за ${solverMoves()} ${plural(solverMoves(), ['ход', 'хода', 'ходов'])}`;
+    setStatus('success', 'Задача решена', `${actionNotation(state.lastAction)} · цель достигнута ${detail}. Прогресс сохранён в браузере.`);
     return;
   }
   failed = true;
   if (won && !enoughReflections) {
-    setStatus('error', 'Мала комбинация', `Фараон поражён, но в финальном луче ${reflections} вместо требуемых ${puzzle.minReflections} отражений. Отмените ход и ищите другой маршрут.`);
+    setStatus('error', 'Неверная трасса', `Фараон поражён, но в финальном луче ${reflections} вместо требуемых ${puzzle.expectedReflections} отражений. Отмените ход.`);
   } else if (state.winReason === 'self' && state.winner !== puzzle.solver) {
     setStatus('error', 'Дружественный огонь', 'Ваш лазер поразил собственного фараона. Отмените ход и проверьте трассу.');
   } else {
@@ -539,8 +611,15 @@ function commitAction(action, { automatic = false } = {}) {
     busy = false;
     if (history.length >= puzzle.solution.length) {
       autoPlaying = false;
-      failed = true;
-      setStatus('error', 'Разбор не достиг цели', 'Авторская линия завершена без требуемого результата. Это ошибка данных, сообщите о ней.');
+      const validDefense = puzzle.goalType === 'defense' && owner === puzzle.solver && defensePositionSafe(state);
+      if (validDefense) {
+        defenseSolved = true;
+        failed = false;
+        setStatus('', 'Разбор завершён', `${actionNotation(action)} · единственная защита подтверждена: у красных нет мата в один ход.`);
+      } else {
+        failed = true;
+        setStatus('error', 'Разбор не достиг цели', 'Авторская линия завершена без требуемого результата. Это ошибка данных, сообщите о ней.');
+      }
     } else {
       setStatus('', `Разбор · ${history.length}/${puzzle.solution.length}`, `${ownerLabel(owner)}: ${actionNotation(action)}. ${laserOutcomeText(applied.laser)}`);
       if (autoPlaying) autoTimer = setTimeout(() => stepSolution(true), reducedMotion ? 180 : 1050);
@@ -549,15 +628,39 @@ function commitAction(action, { automatic = false } = {}) {
     return;
   }
 
+  if (puzzle.goalType === 'defense') {
+    busy = false;
+    autoPlaying = false;
+    const safe = owner === puzzle.solver && defensePositionSafe(state);
+    const expected = rootDefenseActions.length
+      ? rootDefenseActions.some((candidate) => sameAction(candidate, action))
+      : sameAction(action, hydratePuzzleAction(puzzle.solution[0]));
+    if (safe && expected) {
+      defenseSolved = true;
+      failed = false;
+      markSolved();
+      setStatus('success', 'Единственная защита найдена', `${actionNotation(action)} · после этого хода у красных нет мата в один ход. Прогресс сохранён.`);
+      setAnalysis('✓ Цель защиты достигнута. Мат не требовался; все немедленные ответы красных проверены.', 'verified');
+    } else {
+      failed = true;
+      setStatus('error', safe ? 'Не единственный вариант' : 'Угроза осталась', safe
+        ? 'Этот ход не совпадает с единственной защитой, подтверждённой анализом начальной позиции. Отмените ход.'
+        : 'После вашего хода у красных ещё есть немедленный мат в 1. Отмените ход и проверьте все их ответы.');
+      setAnalysis('Защита не подтверждена. Вернитесь к начальной позиции и сравните немедленные угрозы.', 'error');
+    }
+    render();
+    return;
+  }
+
   const moves = solverMoves();
-  if (puzzle.category === 'reflection' || moves >= puzzle.maxSolverMoves) {
+  if (puzzle.goalType === 'reflection' || moves >= puzzle.maxSolverMoves) {
     busy = false;
     failed = true;
     autoPlaying = false;
     const reflections = applied.laser.reflections.length;
-    setStatus('error', puzzle.category === 'reflection' ? 'Комбинация не сработала' : 'Лимит ходов исчерпан', puzzle.category === 'reflection'
-      ? `Нужен мат с ${puzzle.minReflections} отражениями в одном ходе; получено ${reflections}. Отмените ход и попробуйте другой маршрут.`
-      : 'Три действия серебра использованы без мата. Отмените ход или откройте разбор.');
+    setStatus('error', puzzle.goalType === 'reflection' ? 'Комбинация не сработала' : 'Лимит ходов исчерпан', puzzle.goalType === 'reflection'
+      ? `Нужен мат ровно с ${puzzle.expectedReflections} отражениями в одном ходе; получено ${reflections}. Отмените ход и попробуйте другой маршрут.`
+      : `${puzzle.maxSolverMoves} действий серебра использованы без мата. Отмените ход или откройте разбор.`);
     render();
     return;
   }
@@ -617,6 +720,8 @@ function resetPosition(nextMode = 'solve') {
   mode = nextMode;
   busy = false;
   failed = false;
+  defenseSolved = false;
+  rootDefenseActions = [];
   hintLevel = 0;
   focusedCell = 0;
   renderHints();
@@ -638,6 +743,8 @@ function selectPuzzle(id) {
   mode = 'solve';
   busy = false;
   failed = false;
+  defenseSolved = false;
+  rootDefenseActions = [];
   hintLevel = 0;
   focusedCell = 0;
   renderMeta();
@@ -661,6 +768,7 @@ function undo() {
   selected = null;
   busy = false;
   failed = false;
+  defenseSolved = false;
   setDefaultStatus();
   setAnalysis(history.length ? 'Позиция изменена. Новый анализ начнётся после вашего хода.' : 'Вернулись к начальной позиции.');
   render();
@@ -669,7 +777,7 @@ function undo() {
 
 function preparePlayback() {
   resetPosition('playback');
-  setAnalysis('Авторский главный вариант. Форсированность мата проверена решателем отдельно.');
+  setAnalysis(puzzle.goalType === 'forced' ? 'Авторский главный вариант. Форсированность мата проверена решателем отдельно.' : puzzle.goalType === 'defense' ? 'Авторский вариант единственной защиты. Немедленные ответы красных проверены отдельно.' : 'Авторский вариант с точной лазерной трассой. Это не форсированный мат в несколько ходов.');
 }
 
 function stepSolution(fromAuto = false) {
@@ -813,9 +921,13 @@ window.addEventListener('beforeunload', () => { stopAuto(); cancelWorker(); });
 window.KhetPuzzles = {
   getState: () => ({
     puzzleId: puzzle.id,
+    category: puzzle.category,
+    goalType: puzzle.goalType,
+    mechanic: puzzle.mechanic,
     mode,
     busy,
     failed,
+    defenseSolved,
     autoPlaying,
     hintLevel,
     ply: state.ply,
@@ -827,13 +939,14 @@ window.KhetPuzzles = {
     solved: [...solved],
     analysis: $('#puzzleAnalysis').textContent,
   }),
-  getPuzzles: () => PUZZLES.map(({ id, title, category, difficulty, maxSolverMoves, minReflections }) => ({ id, title, category, difficulty, maxSolverMoves, minReflections })),
+  getPuzzles: () => PUZZLES.map(({ id, title, category, goalType, mechanic, difficulty, maxSolverMoves, expectedReflections }) => ({ id, title, category, goalType, mechanic, difficulty, maxSolverMoves, expectedReflections })),
   getHistory: () => history.map((entry) => ({ owner: entry.owner, notation: actionNotation(entry.action), reflections: entry.laser.reflections.length, outcome: laserOutcomeText(entry.laser), automatic: entry.automatic })),
   getNotation: () => $('#puzzleNotation').value,
 };
 
 renderMeta();
 renderHints();
+renderFilters();
 renderLibrary();
 setDefaultStatus();
 render();

@@ -11,7 +11,7 @@ export const PIECE_META = {
   pharaoh: { name: 'Фараон', hero: 'mantis', symbol: '♔', description: 'Если луч касается фараона, его владелец проигрывает — даже при дружественном огне.' },
   anubis: { name: 'Анубис', hero: 'turtle', symbol: '⬟', description: 'Фронт поглощает лазер. Бок или тыл уничтожают Анубиса.' },
   pyramid: { name: 'Пирамида', hero: 'butterfly', symbol: '◩', description: 'Одно диагональное зеркало: две стороны отражают, две другие уязвимы.' },
-  scarab: { name: 'Скарабей', hero: 'badger', symbol: '∞', description: 'Два зеркала, неуничтожим лучом. Может меняться местами с соседней пирамидой или Анубисом любого цвета.' },
+  scarab: { name: 'Скарабей', hero: 'badger', symbol: '∞', description: 'Два зеркала, неуничтожим лучом. Может меняться местами только с соседней своей пирамидой или своим Анубисом.' },
   sphinx: { name: 'Сфинкс', hero: 'sphinx', symbol: '➤', description: 'Неподвижный источник лазера. За ход можно только повернуть его внутрь поля.' },
   echo: { name: 'Эхо-зеркало', hero: 'echo', symbol: '◇', description: 'Фигура класса медоеда. Отражает любой луч один раз и самоуничтожается. Ей нельзя ходить или меняться местами.' },
 };
@@ -273,7 +273,9 @@ export function getBaseActions(state) {
     actions.push({ kind: 'rotate', at: from, side: 1 });
 
     if (ready && classId === 'owl') {
-      for (const side of [-1, 1]) actions.push({ kind: 'rotate', at: from, side, ability: true });
+      // Normal play already rotates any own piece by 90°. Owl's distinct
+      // tempo ability reverses the facing by 180° in one action instead.
+      actions.push({ kind: 'rotate', at: from, side: 2, ability: true });
     }
 
     for (const [dr, dc] of STEP_VECTORS) {
@@ -288,9 +290,11 @@ export function getBaseActions(state) {
           actions.push({ kind: 'move', from, to });
         } else if (
           piece.type === 'scarab'
+          && target.owner === owner
           && (target.type === 'pyramid' || target.type === 'anubis')
           && canEnter(target.owner, r, c)
         ) {
+          // House rule: only friendly Pyramids/Anubis may swap with a Scarab.
           // Both pieces change squares, so both restricted-zone checks apply.
           actions.push({ kind: 'swap', from, to });
         }
@@ -645,7 +649,7 @@ export function actionNotation(action) {
     case 'sting': return `${prefix}${squareName(action.from)} → ${squareName(action.at)}`;
     case 'guard': return `${prefix}${squareName(action.at)}`;
     case 'revive': return `${prefix}${squareName(action.at)}`;
-    case 'rotate': return `${prefix}${squareName(action.at)} ${action.side > 0 ? '↻' : '↺'}`;
+    case 'rotate': return `${prefix}${squareName(action.at)} ${action.ability && action.classId === 'owl' && action.side === 2 ? '180°' : action.side > 0 ? '↻' : '↺'}`;
     case 'deploy': return `${prefix}◇ ${squareName(action.at)} ${dirArrow(action.dir)}`;
     default: return `${prefix}${action.kind}`;
   }

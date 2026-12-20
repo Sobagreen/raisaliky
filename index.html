@@ -146,7 +146,7 @@
         <div class="help-grid">
           <div><span>01</span><b>Одно действие</b><p>Перемести любую свою фигуру на соседнюю клетку в любом из 8 направлений <i>или</i> поверни её на 90°. Совмещать действие и поворот нельзя.</p></div>
           <div><span>02</span><b>Зеркала решают</b><p>Пирамида отражает с двух сторон и уязвима с двух других. Скарабей отражает всегда и не уничтожается. Анубис неуязвим только спереди.</p></div>
-          <div><span>03</span><b>Скарабей меняет</b><p>Скарабей может обменяться местами с соседней пирамидой или Анубисом любого цвета. Фараон, другой скарабей и эхо-зеркало не подходят.</p></div>
+          <div><span>03</span><b>Скарабей меняет</b><p>Скарабей может обменяться местами только с соседней своей пирамидой или своим Анубисом. Чужие фигуры, фараон, другой скарабей и эхо-зеркало не подходят.</p></div>
           <div><span>04</span><b>Сфинкс стреляет</b><p>Сфинкс неподвижен. Вместо хода его можно повернуть так, чтобы лазер смотрел вдоль ряда или колонки внутрь поля. Попадание в сфинкса безопасно.</p></div>
         </div>
         <div class="rules-note"><b>Запретные клетки:</b> красные не могут вступать на серебряные анкх-клетки, серебро — на красные глаза Хора. Учитываются обе стороны при обмене скарабея.</div>
@@ -160,11 +160,11 @@
     <div id="modelsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modelsTitle">
       <div class="modal modal--wide glass">
         <button class="modal__close" data-close="modelsModal" type="button" aria-label="Закрыть">×</button>
-        <span class="eyebrow">BLENDER ASSET VAULT / 4 ХЕРОЯ</span>
+        <span class="eyebrow">BLENDER ASSET VAULT / 11 ХЕРОЕВ</span>
         <h2 id="modelsTitle">Модели, рендеры и анимации</h2>
-        <p class="modal__lead">Все исходные сцены остаются в проекте. В браузере используются их реальные PNG-рендеры; риги и четыре clip’а открываются в Blender.</p>
+        <p class="modal__lead">У каждого класса есть собственная редактируемая .blend-сцена и реальный PNG-рендер. В сценах сохранены процедурные материалы, риги и четыре clip’а.</p>
         <div id="modelGrid" class="model-grid"></div>
-        <div class="model-footer"><span>В каждой сцене: <b>CTRL | Animation clip</b> → свойство <b>clip</b> = 0…3, frames 1–120.</span><a id="generatorLink" class="text-button" href="#" download>Скачать генератор Python ↓</a></div>
+        <div class="model-footer"><span>В каждой сцене: <b>CTRL | Animation clip</b> → свойство <b>clip</b> = 0…3, frames 1–120.</span><span><a id="generatorLink" class="text-button" href="#" download>Скачать генератор семи классов ↓</a> <a id="baseGeneratorLink" class="text-button" href="#" download>Базовые четыре ↓</a></span></div>
       </div>
     </div>
 
@@ -180,7 +180,7 @@
           <div class="setup-versus">VS</div>
           <div class="setup-player setup-player--red"><div class="setup-preview"><img id="setupRedPreview" alt="Предпросмотр класса красных" /></div><label>Класс красных<select id="setupRedClass"></select></label><p id="setupRedName"></p></div>
         </div>
-        <div class="setup-note"><span>♔</span><p>Доступно 10 классов. Семь новых используют цветные тестовые превью существующих моделей; четыре оригинальные .blend-сцены остаются в разделе «Модели».</p></div>
+        <div class="setup-note"><span>♔</span><p>Доступно 10 классов. У всех десяти есть собственные главные герои и редактируемые .blend-сцены; одиннадцатая сцена с черепахой остаётся в разделе «Модели» для фигуры Анубиса.</p></div>
         <button id="startGame" class="primary-button modal__action" type="button">Начать партию <b>↗</b></button>
       </div>
     </div>

@@ -2,12 +2,16 @@ import {
   DIRECTIONS,
   applyAction,
   canEnter,
+  cloneState,
   createEmptyState,
   getBaseActions,
+  opponent,
   positionKey,
   putPiece,
   squareIndex,
+  squareName,
   toCoords,
+  toIndex,
 } from './engine.js';
 
 const NORMAL_KINDS = new Set(['move', 'swap', 'rotate']);
@@ -224,4 +228,69 @@ export function analyzeForcedMate(state, { maxSolverMoves = 3, solver = 'silver'
     }
   }
   return { status: 'loss', forced: false, minimalMoves: null, line: [], nodes, responses, aborted: false };
+}
+
+/** Return every immediate win for one side without changing the supplied state. */
+export function analyzeImmediateWins(state, { solver = 'silver' } = {}) {
+  if (!['silver', 'red'].includes(solver)) throw new Error(`Unknown solver: ${solver}`);
+  const position = cloneState(state);
+  position.current = solver;
+  const wins = [];
+  const actions = getPuzzleActions(position);
+  for (const action of actions) {
+    // Actions came from this exact position; avoid repeatedly revalidating the
+    // complete action list while retaining the production laser/rules engine.
+    const applied = applyAction(position, action, {
+      validated: true,
+      recordLaser: true,
+      collectPoints: true,
+    });
+    if (applied.state.winner === solver) wins.push({ action, laser: applied.laser });
+  }
+  return { status: wins.length ? 'win' : 'loss', wins, rootActions: actions.length };
+}
+
+/**
+ * Analyze the non-mate defense goal. A safe action must not end the game and
+ * must leave the defender without any immediate winning reply. The initial
+ * threat count is measured by giving the defender the move in a cloned state.
+ */
+export function analyzeDefense(state, { solver = 'silver' } = {}) {
+  if (!['silver', 'red'].includes(solver)) throw new Error(`Unknown solver: ${solver}`);
+  const defender = opponent(solver);
+  const initialThreats = analyzeImmediateWins(state, { solver: defender }).wins.length;
+  const actions = getPuzzleActions(state);
+  const safeActions = [];
+  for (const action of actions) {
+    const applied = applyAction(state, action, {
+      validated: true,
+      recordLaser: false,
+      collectPoints: false,
+    });
+    if (applied.state.winner) continue;
+    const replies = analyzeImmediateWins(applied.state, { solver: defender }).wins;
+    if (!replies.length) safeActions.push(action);
+  }
+  const win = initialThreats > 0 && safeActions.length === 1;
+  return {
+    status: win ? 'win' : 'loss',
+    win,
+    safeActions,
+    initialThreats,
+    rootActions: actions.length,
+    nodes: actions.length,
+    responses: initialThreats,
+  };
+}
+
+/** Format the reflecting squares and final Pharaoh hit for explanations/tests. */
+export function laserReflectionPath(laser) {
+  const first = laser?.points?.[0];
+  const pharaoh = laser?.hits?.find((hit) => hit.effect === 'pharaoh');
+  if (!first || !pharaoh) return '';
+  return [
+    squareName(toIndex(first.r, first.c)),
+    ...(laser.reflections || []).map((reflection) => squareName(reflection.at)),
+    squareName(pharaoh.at),
+  ].join(' → ');
 }

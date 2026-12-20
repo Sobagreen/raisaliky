@@ -89,10 +89,10 @@ test('sphinx only rotates to an inward firing direction', () => {
   assert.equal(next.board[squareIndex('J1')].dir, 'W');
 });
 
-test('scarab swaps with either color pyramid or Anubis without rotating either', () => {
+test('scarab swaps only with a friendly pyramid or Anubis without rotating either', () => {
   const state = safeState();
   putPiece(state, 'C3', 'silver', 'scarab', 'W');
-  putPiece(state, 'D3', 'red', 'pyramid', 'E');
+  putPiece(state, 'D3', 'silver', 'pyramid', 'E');
   const from = squareIndex('C3');
   const to = squareIndex('D3');
   assert.ok(hasAction(getBaseActions(state), { kind: 'swap', from, to }));
@@ -101,6 +101,12 @@ test('scarab swaps with either color pyramid or Anubis without rotating either',
   assert.equal(next.board[from].dir, 'E');
   assert.equal(next.board[to].type, 'scarab');
   assert.equal(next.board[to].dir, 'W');
+
+  const enemy = safeState();
+  putPiece(enemy, 'C3', 'silver', 'scarab', 'W');
+  putPiece(enemy, 'D3', 'red', 'pyramid', 'E');
+  assert.ok(!hasAction(getBaseActions(enemy), { kind: 'swap', from, to }));
+  assert.throws(() => applyAction(enemy, { kind: 'swap', from, to }), /Illegal swap/);
 });
 
 test('scarab cannot swap with pharaoh, scarab, echo, or into an illegal zone for either piece', () => {

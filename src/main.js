@@ -18,7 +18,8 @@ import {
   opponent,
 } from './khet/engine.js';
 import { JungleAudio } from './khet/audio.js';
-import { HERO_ASSETS, GENERATOR_URL, heroImage, heroPosition, classVisual } from './khet/assets.js';
+import { HERO_ASSETS, GENERATOR_URL, CLASS_GENERATOR_URL, heroImage, heroPosition, classVisual } from './khet/assets.js';
+import { pieceIconSvg } from './khet/piece-icons.js';
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -27,8 +28,6 @@ const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').ma
 const DIR_NAMES = { N: 'север', E: 'восток', S: 'юг', W: 'запад' };
 const DIR_SHORT = { N: 'С', E: 'В', S: 'Ю', W: 'З' };
 const TYPE_BADGES = { pharaoh: 'F', anubis: 'A', pyramid: 'P', scarab: 'S', sphinx: 'X', echo: 'E' };
-const ROTATION = { N: 0, E: 90, S: 180, W: 270 };
-const MIRROR_ANGLE = { N: -45, E: 45, S: 135, W: -135 };
 
 let state = createInitialState({ silverClass: 'mantis', redClass: 'badger' });
 let mode = 'ai';
@@ -72,7 +71,7 @@ function applyClassVisual(image, classId) {
   image.src = visual.preview;
   image.style.objectPosition = visual.position;
   image.style.filter = visual.hue ? `hue-rotate(${visual.hue}deg) saturate(1.35)` : '';
-  image.dataset.testModel = visual.testModel ? 'true' : 'false';
+  image.dataset.realModel = 'true';
   return visual;
 }
 
@@ -137,7 +136,7 @@ function renderPlayers() {
     const meta = CLASS_META[classId];
     const avatar = $(`#${owner}Avatar`);
     const visual = applyClassVisual(avatar, classId);
-    avatar.alt = `${meta.name}${visual.testModel ? ' — тестовая модель' : ''}`;
+    avatar.alt = `${meta.name}`;
     $(`#${owner}Name`).textContent = meta.name;
     $(`#${owner}Class`).textContent = meta.title;
     $(`#${owner}Pieces`).textContent = countPieces(state.board, owner);
@@ -146,7 +145,6 @@ function renderPlayers() {
     cooldown.classList.toggle('is-cooling', state.cooldowns[owner] > 0);
     const panel = $(`#${owner}Panel`);
     panel.style.setProperty('--class-color', visual.color);
-    panel.classList.toggle('is-test-class', visual.testModel);
     const active = state.current === owner && !state.winner && !manualDraw;
     panel.classList.toggle('is-active', active);
     const status = $(`#${owner}Status`);
@@ -225,8 +223,6 @@ function makePieceElement(piece, at, action, laser) {
   const element = document.createElement('span');
   element.className = `piece piece--${piece.owner} piece--${piece.type}`;
   element.dataset.pieceId = piece.id;
-  element.style.setProperty('--rotation', `${ROTATION[piece.dir] || 0}deg`);
-  element.style.setProperty('--mirror-angle', `${MIRROR_ANGLE[piece.dir] || 0}deg`);
   const statusText = [piece.stun > 0 ? 'парализована' : '', piece.shielded ? 'щит фараона' : ''].filter(Boolean).join(' · ');
   element.title = `${pieceLabel(piece)} · ${DIR_NAMES[piece.dir]}${statusText ? ` · ${statusText}` : ''}`;
   element.classList.toggle('is-stunned', piece.stun > 0);
@@ -239,24 +235,22 @@ function makePieceElement(piece, at, action, laser) {
   if (piece.type !== 'sphinx' && piece.type !== 'echo') {
     const image = document.createElement('img');
     image.className = 'piece__portrait';
-    image.src = heroImage(piece.hero);
+    const hero = piece.type === 'pharaoh' ? state.classes[piece.owner] : piece.hero;
+    image.src = heroImage(hero);
     image.alt = '';
-    image.style.objectPosition = heroPosition(piece.hero);
+    image.style.objectPosition = heroPosition(hero);
     image.draggable = false;
     element.append(image);
   }
   const shade = document.createElement('span');
   shade.className = 'piece__shade';
   element.append(shade);
-  const mirror = document.createElement('span');
-  mirror.className = 'piece__mirror';
-  element.append(mirror);
-  const facing = document.createElement('span');
-  facing.className = 'piece__facing';
-  element.append(facing);
+  // Optical faces are diagrams derived from the engine's reflection tables,
+  // not decorative CSS lines. Portraits remain only in the main game.
+  element.insertAdjacentHTML('beforeend', pieceIconSvg(piece));
   const symbol = document.createElement('span');
   symbol.className = 'piece__symbol';
-  symbol.textContent = PIECE_META[piece.type]?.symbol || '·';
+  symbol.textContent = piece.type === 'sphinx' ? dirArrow(piece.dir) : PIECE_META[piece.type]?.symbol || '·';
   element.append(symbol);
   const badge = document.createElement('span');
   badge.className = 'piece__type-badge';
@@ -390,10 +384,14 @@ function renderSelection() {
     $('#selectionDescription').textContent = pieceDescription(piece);
     $('#selectionDir').textContent = `${dirArrow(piece.dir)} ${DIR_SHORT[piece.dir]}`;
   }
-  const left = actions.some((action) => action.kind === 'rotate' && action.side === -1);
-  const right = actions.some((action) => action.kind === 'rotate' && action.side === 1);
+  const owlTurn = abilityMode === 'owl' && actions.some((action) => action.ability && action.kind === 'rotate' && action.side === 2);
+  const left = !owlTurn && actions.some((action) => action.kind === 'rotate' && action.side === -1);
+  const right = owlTurn || actions.some((action) => action.kind === 'rotate' && action.side === 1);
   $('#rotateLeft').disabled = !left;
   $('#rotateRight').disabled = !right;
+  $('#rotateLeft').textContent = '↺';
+  $('#rotateRight').textContent = owlTurn ? '180°' : '↻';
+  $('#rotateRight').title = owlTurn ? 'Ночной разворот на 180°' : 'Повернуть по часовой';
   $('#cancelSelection').disabled = selected === null && !abilityMode && !piercingArmed;
   if (activeMeta) $('#actionHint').textContent = activeMeta.hint;
   else if (piercingArmed) $('#actionHint').textContent = 'Пробивной лазер вооружён. Следующее действие завершится усиленным выстрелом; КД начнётся после него.';
@@ -414,7 +412,7 @@ function renderAbility() {
   $('#abilityClassMark').textContent = meta.mark;
   $('#abilityIcon').textContent = meta.icon;
   $('#abilityName').textContent = meta.title;
-  $('#abilityOwner').textContent = `${meta.name} · ${ownerName(owner).toLowerCase()}${meta.testModel ? ' · тест' : ''}`;
+  $('#abilityOwner').textContent = `${meta.name} · ${ownerName(owner).toLowerCase()}`;
   $('#abilityDescription').textContent = meta.description;
   $('#abilityCooldown').textContent = cooldown === 0 ? 'ГОТОВО К ПРИМЕНЕНИЮ' : `ВОССТАНОВЛЕНИЕ · ${ownerLabel(owner)}`;
   $('#abilityCooldownNumber').textContent = `${cooldown} / ${max}`;
@@ -569,7 +567,7 @@ function renderClassOptions() {
     for (const [classId, meta] of Object.entries(CLASS_META)) {
       const option = document.createElement('option');
       option.value = classId;
-      option.textContent = `${meta.name} · ${meta.title}${meta.testModel ? ' · тест' : ''}`;
+      option.textContent = `${meta.name} · ${meta.title}`;
       select.append(option);
     }
     select.value = owner === 'silver' ? 'mantis' : 'badger';
@@ -583,7 +581,7 @@ function renderClassHelp() {
     const item = document.createElement('div');
     item.style.setProperty('--class-color', meta.color);
     const title = document.createElement('b');
-    title.textContent = `${meta.icon} ${meta.name} · ${formatTurns(meta.cooldown)}${meta.testModel ? ' · ТЕСТ' : ''}`;
+    title.textContent = `${meta.icon} ${meta.name} · ${formatTurns(meta.cooldown)}`;
     const description = document.createElement('p');
     description.textContent = meta.description;
     item.append(title, description);
@@ -599,8 +597,8 @@ function updateSetup() {
     const meta = CLASS_META[classId];
     const image = $(`#setup${owner === 'silver' ? 'Silver' : 'Red'}Preview`);
     const visual = applyClassVisual(image, classId);
-    image.alt = `${meta.name}${visual.testModel ? ' — тестовая цветная модель' : ''}`;
-    $(`#setup${owner === 'silver' ? 'Silver' : 'Red'}Name`).textContent = `${meta.name}: ${meta.description}${visual.testModel ? ' Тестовый окрас существующего превью; отдельной .blend-модели пока нет.' : ''}`;
+    image.alt = `${meta.name}`;
+    $(`#setup${owner === 'silver' ? 'Silver' : 'Red'}Name`).textContent = `${meta.name}: ${meta.description}`;
   }
 }
 
@@ -655,7 +653,9 @@ function wait(ms) {
 function actionEffectText(action, nextState) {
   if (!action.ability) return '';
   switch (action.kind) {
-    case 'rotate': return `Дальний поворот · ${squareName(action.at)}`;
+    case 'rotate': return action.classId === 'owl' && action.side === 2
+      ? `Ночной разворот 180° · ${squareName(action.at)}`
+      : `Поворот способности · ${squareName(action.at)}`;
     case 'fly': return `Полёт · ${squareName(action.from)} → ${squareName(action.to)}`;
     case 'deploy': return `Эхо-зеркало установлено · ${squareName(action.at)}`;
     case 'feint': return `Рывок с разворотом · ${squareName(action.to)} ${dirArrow(action.dir)}`;
@@ -826,7 +826,9 @@ async function scheduleAi() {
 }
 
 function rotateSelected(side) {
-  const action = uiActions().find((item) => item.kind === 'rotate' && item.side === side);
+  const owlTurn = abilityMode === 'owl';
+  if (owlTurn && side === -1) return;
+  const action = uiActions().find((item) => item.kind === 'rotate' && item.side === (owlTurn ? 2 : side));
   if (action) performAction(action);
 }
 
@@ -900,7 +902,9 @@ function renderModels() {
     card.append(image, body);
     grid.append(card);
   }
-  $('#generatorLink').href = GENERATOR_URL;
+  $('#generatorLink').href = CLASS_GENERATOR_URL;
+  $('#generatorLink').textContent = 'Скачать генератор семи классов ↓';
+  if ($('#baseGeneratorLink')) $('#baseGeneratorLink').href = GENERATOR_URL;
 }
 
 function onKeyDown(event) {

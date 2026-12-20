@@ -28,24 +28,25 @@ function ability(state, kind, predicate = () => true) {
   return action;
 }
 
-test('class registry contains the original three and seven distinct test-model classes', () => {
+test('class registry contains ten distinct classes with real hero assets', () => {
   assert.equal(CLASS_IDS.length, 10);
   assert.equal(new Set(CLASS_IDS).size, 10);
   assert.deepEqual(CLASS_IDS.slice(0, 3), ORIGINAL_CLASS_IDS);
-  for (const classId of CLASS_IDS.slice(3)) {
-    assert.equal(CLASS_META[classId].testModel, true);
+  for (const classId of CLASS_IDS) {
+    assert.notEqual(CLASS_META[classId].testModel, true);
     assert.ok(CLASS_META[classId].cooldown > 0);
     assert.ok(CLASS_META[classId].description.length > 60);
     assert.ok(CLASS_META[classId].color.startsWith('#'));
   }
 });
 
-test('owl rotates a distant own non-sphinx piece and pays four turns', () => {
+test('owl reverses a distant own non-sphinx piece by 180 degrees and pays four turns', () => {
   const state = safeState({ silverClass: 'owl', redClass: 'badger' });
   putPiece(state, 'C3', 'silver', 'pyramid', 'N');
-  const action = ability(state, 'rotate', (item) => item.at === squareIndex('C3') && item.side === 1);
+  const action = ability(state, 'rotate', (item) => item.at === squareIndex('C3') && item.side === 2);
   const next = applyAction(state, action).state;
-  assert.equal(next.board[squareIndex('C3')].dir, 'E');
+  assert.equal(next.board[squareIndex('C3')].dir, 'S');
+  assert.match(actionNotation(action), /C3 180°/);
   // The clicked distant target changes; unrelated own pieces are not an origin
   // and must remain exactly as they were.
   assert.equal(next.board[squareIndex('E1')].dir, state.board[squareIndex('E1')].dir);
